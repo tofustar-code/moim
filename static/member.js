@@ -3,16 +3,23 @@ import { $, ask, dialog, el, toast } from './common.js';
 import { normalize } from './model.js';
 import { photoLoader } from './photos.js';
 
-const GROUP = document.documentElement.dataset.group, KEY = `moim-${GROUP}-token`, BOX = `moim-${GROUP}-pics`, HOME = `moim-${GROUP}-home`;
+// 관리자 화면에서 추가한 모임은 group/?g=모임번호 주소를 씁니다.
+const GROUP = document.documentElement.dataset.group || (/^g[0-9a-f]{8}$/.exec(new URLSearchParams(location.search).get('g')) || [''])[0], KEY = `moim-${GROUP}-token`, BOX = `moim-${GROUP}-pics`, HOME = `moim-${GROUP}-home`;
 const token = () => sessionStorage.getItem(KEY) || localStorage.getItem(KEY) || '';
 const kept = () => Boolean(localStorage.getItem(KEY)); // 자동 접속 기기에만 사진을 보관합니다
 const api = (action, body) => ask(action, body, { token: token() });
 function forget() {
   sessionStorage.removeItem(KEY);
   localStorage.removeItem(KEY);
-  localStorage.removeItem(HOME);
+  for (const s of [sessionStorage, localStorage]) s.removeItem(HOME);
   try { for (const b of [BOX, `moim-${GROUP}-photos`]) caches.delete(b).catch(() => {}); } catch { /* 지원하지 않는 브라우저 */ }
 }
+// 화면을 10분 넘게 두었다가 돌아오면 새 내용을 받습니다. 보던 자리는 브라우저가 기억합니다.
+let left = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) left = Date.now();
+  else if (left && Date.now() - left > 600000 && token() && !$('dialog[open]') && !$('.m-gate')) location.reload();
+});
 const leave = () => { forget(); location.reload(); return new Promise(() => {}); };
 
 const pinField = (label, name, auto) => el('label', { class: 'm-field' }, el('span', {}, label), el('input', { name, type: 'password', inputmode: 'numeric', pattern: '\\d{6}', maxlength: 6, autocomplete: auto, required: true }));
@@ -97,11 +104,14 @@ export const watchPhotos = (root) => loader.watch(root);
 export const photoUrl = (kind, id) => loader.url(kind, id);
 export const sendRsvp = (event, answer) => api('rsvp', { event, answer });
 
-function store(home) { if (kept()) try { localStorage.setItem(HOME, JSON.stringify(home)); } catch { /* 저장 공간이 부족해도 화면은 보입니다 */ } }
-function stored() { try { return kept() ? JSON.parse(localStorage.getItem(HOME)) : null; } catch { return null; } }
+// 자동 접속이 아니면 창을 닫을 때 사라지는 곳에 둡니다.
+const shelf = () => (kept() ? localStorage : sessionStorage);
+function store(home) { try { shelf().setItem(HOME, JSON.stringify(home)); } catch { /* 저장 공간이 부족해도 화면은 보입니다 */ } }
+function stored() { try { return JSON.parse(shelf().getItem(HOME)); } catch { return null; } }
 
-// draw(내용, 처음인지)를 부릅니다. 자동 접속 기기에서는 저장해 둔 내용을 먼저 보이고, 바뀐 것이 있으면 다시 그립니다.
+// draw(내용, 처음인지)를 부릅니다. 한 번 받은 내용이 있으면 그것을 먼저 보이고, 바뀐 것이 있으면 다시 그립니다.
 export async function enter(draw) {
+  if (!GROUP) { document.body.append(el('p', { class: 'm-wait' }, '주소가 올바르지 않습니다. 모임에서 받은 주소로 들어와 주세요.')); return; }
   const open = (home) => {
     document.body.classList.remove('locked');
     draw({ data: normalize(GROUP, home.data, home.images), me: home.me, rsvp: home.rsvp || [], preview });

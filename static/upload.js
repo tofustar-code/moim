@@ -18,14 +18,15 @@ function shrink(img, side, quality, max) {
     if (data.length <= max || side < 100) return data;
   }
 }
-export async function photoId(file) {
-  const hash = await crypto.subtle.digest('SHA-1', await file.arrayBuffer());
+// 표지는 더 크게 올리므로, 같은 사진을 전에 올렸더라도 다른 번호를 씁니다.
+export async function photoId(file, cover = false) {
+  const hash = await crypto.subtle.digest('SHA-1', await (cover ? new Blob([file, 'cover']) : file).arrayBuffer());
   return 'p' + [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 // 이미 올린 사진은 건너뛰고, 파일마다 사진 번호를 돌려줍니다.
-export async function uploadPhotos(api, files, say = () => {}) {
+export async function uploadPhotos(api, files, say = () => {}, cover = false) {
   const ids = [];
-  for (const f of files) ids.push(await photoId(f));
+  for (const f of files) ids.push(await photoId(f, cover));
   const all = [...new Set(ids)], have = new Set();
   for (let i = 0; i < all.length; i += 200) (await api('have', { ids: all.slice(i, i + 200) })).ids.forEach((id) => have.add(id));
   const todo = all.filter((id) => !have.has(id));
@@ -34,7 +35,7 @@ export async function uploadPhotos(api, files, say = () => {}) {
     say(`사진을 올리는 중입니다. ${i + 1} / ${todo.length}`);
     let img;
     try { img = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch { throw new Error(`열 수 없는 사진입니다: ${file.name}. JPG나 PNG로 바꿔 주세요.`); }
-    await api('photo', { id, data: shrink(img, 1600, 0.82, 880000), small: shrink(img, 640, 0.72, 88000) });
+    await api('photo', { id, data: cover ? shrink(img, 2400, 0.86, 880000) : shrink(img, 1600, 0.82, 880000), small: shrink(img, 640, 0.72, 88000) });
     img.close();
   }
   return { ids, added: todo.length };

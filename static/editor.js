@@ -1,14 +1,15 @@
 // 게시물 편집: 영역마다 추가, 수정, 삭제, 순서 바꾸기. 저장하면 회원 화면에 바로 나옵니다.
 import { $, dialog, el, toast } from './common.js';
-import { SECTIONS } from './groups.js';
-import { asDate, dayText, isFull, newId, newest, normalize, toDay, today } from './model.js';
+import { COLORS, SECTIONS } from './groups.js';
+import { asDate, dayText, isFull, newId, newest, normalize, posCss, posOf, toDay, today } from './model.js';
 import { api, pictures, route, setState, working } from './admin.js';
 import { uploadPhotos } from './upload.js';
 
+const POS = { img: 'pos', img2: 'pos2', img3: 'pos3' }; // 표지 사진과 보일 부분
 // 입력 칸: [이름, 제목, 종류, 설명]
 const DAY_HINT = '일이나 월을 모르면 2026-10, 2026처럼 적어도 됩니다.';
 const KINDS = {
-  cover: { name: '표지', one: '표지', fields: [['title', '모임 이름', 'text!'], ['text', '소개 글', 'text'], ['since', '모임을 시작한 날', 'day', '적으면 함께한 날 수가 나옵니다.'], ['img', '표지 사진', 'photo'], ['caption', '사진 설명', 'text'], ['img2', '사진 2', 'photo'], ['img3', '사진 3', 'photo']] },
+  cover: { name: '표지', one: '표지', fields: [['title', '모임 이름', 'text!'], ['text', '소개 글', 'text'], ['since', '모임을 시작한 날', 'day', '적으면 함께한 날 수가 나옵니다.'], ['img', '표지 사진', 'photo', '가로로 찍은 큰 사진(가로 1600픽셀 이상)이 가장 선명합니다. 카카오톡으로 받은 사진보다 휴대폰에 있는 원본이 좋습니다.'], ['caption', '사진 설명', 'text'], ['img2', '사진 2', 'photo'], ['img3', '사진 3', 'photo'], ['color', '모임 색', 'color', '표지 바탕과 강조에 쓰입니다.']] },
   schedule: { name: '일정', one: '일정', fields: [['name', '모임 이름', 'text!'], ['start', '날짜', 'day', '정해지지 않았으면 비우거나 2026-11처럼 월까지만 적으세요.'], ['end', '마지막 날', 'day', '하루 모임이면 비워 두세요.'], ['place', '장소', 'text'], ['note', '안내', 'long'], ['url', '공지 주소', 'url'], ['img', '안내 그림', 'photo'], ['cancelled', '취소된 모임', 'check']],
     sort: (a, b) => (b.start || '9999').localeCompare(a.start || '9999'), title: (x) => x.name, info: (x) => [x.start ? dayText(x.start) + (x.end ? ` ~ ${dayText(x.end)}` : '') : '날짜 미정', x.place, x.cancelled && '취소', isFull(x.end || x.start) && asDate(x.end || x.start) < today() && '지난 모임'] },
   notices: { name: '공지', one: '공지', fields: [['title', '제목', 'text!'], ['date', '날짜', 'day'], ['body', '내용', 'long'], ['img', '사진', 'photo'], ['url', '관련 주소', 'url'], ['pin', '중요 공지로 맨 위에 두기', 'check']],
@@ -61,11 +62,11 @@ function refresh() {
     el('section', { class: 'panel' }, open === 'layout' ? layout() : open === 'cover' ? coverPanel() : listPanel(open)));
   pictures.watch(box);
 }
-const thumb = (id) => el('img', { 'data-photo': id, alt: '', class: 'thumb' });
+const thumb = (id, pos) => { const img = el('img', { 'data-photo': id, alt: '', class: 'thumb' }); if (pos) img.style.objectPosition = posCss(pos); return img; };
 function coverPanel() {
-  const c = d.cover, imgs = [c.img, c.img2, c.img3].filter(Boolean);
+  const c = d.cover, imgs = [[c.img, c.pos], [c.img2, c.pos2], [c.img3, c.pos3]].filter(([id]) => id);
   return [el('div', { class: 'head' }, el('h2', {}, '표지'), el('button', { type: 'button', class: 'main', onclick: () => edit('cover', c) }, '표지 수정')),
-    el('dl', {}, [['모임 이름', c.title], ['소개 글', c.text], ['시작한 날', dayText(c.since)], ['사진 설명', c.caption]].flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v || '없음')])), el('div', { class: 'thumbs' }, imgs.map(thumb))];
+    el('dl', {}, [['모임 이름', c.title], ['소개 글', c.text], ['시작한 날', dayText(c.since)], ['사진 설명', c.caption], ['모임 색', COLORS.find(([v]) => v === (c.color || ''))?.[1]]].flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v || '없음')])), el('div', { class: 'thumbs' }, imgs.map(([id, pos]) => thumb(id, pos)))];
 }
 function listPanel(kind) {
   const k = KINDS[kind], all = k.sort ? [...d[kind]].sort(k.sort) : d[kind], key = word.replace(/\s/g, '').toLowerCase();
@@ -114,9 +115,10 @@ let listNo = 0;
 function field([key, label, type, hint], value) {
   const need = type.endsWith('!'), t = type.replace('!', '');
   if (t === 'check') return { key, node: el('label', { class: 'm-check' }, el('input', { type: 'checkbox', name: key, checked: Boolean(value) }), el('span', {}, label)), read: (f) => f.elements[key].checked };
-  if (t === 'photo') return photoField(key, label, need, value);
+  if (t === 'photo') return photoField(key, label, need, value, hint);
   let input, extra = null;
   if (t === 'long') input = el('textarea', { name: key, rows: 6, maxlength: 5000 });
+  else if (t === 'color') input = el('select', { name: key }, COLORS.map(([v, name]) => el('option', { value: v }, name)));
   else if (t === 'album') { input = el('select', { name: key }, el('option', { value: '' }, '없음'), d.albums.map((a) => el('option', { value: a.id }, a.name))); if (!d.albums.length) hint = "먼저 '앨범' 영역에서 앨범을 만들면 고를 수 있습니다."; }
   else input = el('input', { name: key, maxlength: t === 'url' ? 1000 : 200, autocomplete: 'off', inputmode: t === 'url' ? 'url' : null, placeholder: t === 'day' ? '2026-10-09' : t === 'url' ? 'https://' : null });
   if (t === 'kind') { const id = `kinds${listNo++}`; input.setAttribute('list', id); extra = el('datalist', { id }, [...new Set(d[open].map((x) => x.kind).filter(Boolean))].map((v) => el('option', { value: v }))); }
@@ -133,21 +135,50 @@ function field([key, label, type, hint], value) {
     return v;
   } };
 }
-function photoField(key, label, need, value) {
+// 표지에서 보일 부분 고르기: 사진을 끌거나 막대를 움직입니다. 회원 화면과 같은 비율의 틀에 보여 줍니다.
+function frame(value) {
+  let [x, y] = posOf(value);
+  const img = el('img', { alt: '', draggable: 'false' }), box = el('div', { class: 'frame' }, img), bar = el('input', { type: 'range', min: 0, max: 100, step: 1 });
+  const word = el('span'), row = el('label', { class: 'where' }, word, bar), tell = el('small', {}, '사진을 끌거나 막대를 움직여 회원 화면에 보일 부분을 고릅니다.'), node = el('div', { class: 'framing', hidden: true }, box, row, tell);
+  // 틀보다 넘치는 길이. 가로나 세로 가운데 한쪽만 넘칩니다.
+  const spare = () => { const w = box.clientWidth, h = box.clientHeight, k = Math.max(w / (img.naturalWidth || 1), h / (img.naturalHeight || 1)); return [img.naturalWidth * k - w, img.naturalHeight * k - h]; };
+  const paint = () => {
+    const [sx, sy] = spare(), side = sx > sy;
+    img.style.objectPosition = `${x}% ${y}%`;
+    row.hidden = tell.hidden = Math.max(sx, sy) < 2;
+    word.textContent = side ? '왼쪽 ↔ 오른쪽' : '위 ↔ 아래';
+    bar.value = side ? x : y;
+  };
+  const clip = (v) => Math.round(Math.min(100, Math.max(0, v)) * 10) / 10;
+  bar.addEventListener('input', () => { const [sx, sy] = spare(); if (sx > sy) x = +bar.value; else y = +bar.value; paint(); });
+  let from = null;
+  box.addEventListener('pointerdown', (e) => { if (e.button) return; e.preventDefault(); from = [e.clientX, e.clientY, x, y]; try { box.setPointerCapture(e.pointerId); } catch { /* 이미 뗀 손가락 */ } });
+  box.addEventListener('pointermove', (e) => { if (!from) return; const [sx, sy] = spare(); if (sx > 1) x = clip(from[2] - (e.clientX - from[0]) / sx * 100); if (sy > 1) y = clip(from[3] - (e.clientY - from[1]) / sy * 100); paint(); });
+  for (const t of ['pointerup', 'pointercancel']) box.addEventListener(t, () => { if (from) { from = null; box.dispatchEvent(new Event('change', { bubbles: true })); } });
+  img.addEventListener('load', paint);
+  new ResizeObserver(paint).observe(box);
+  return { node, img, reset: () => { x = y = 50; }, read: () => (x === 50 && y === 50 ? '' : `${x} ${y}`) };
+}
+// 사진이 석 장이면 첫 사진은 회원 화면에서 더 납작하게 보입니다.
+const fitFrames = () => { const all = [...document.querySelectorAll('.framing:not([hidden])')]; all.forEach((n, i) => n.classList.toggle('flat', all.length === 3 && !i)); };
+function photoField(key, label, need, value, hint) {
   let id = value || '', file = null, made = '';
-  const img = el('img', { alt: '', class: 'thumb large' }), pick = el('input', { type: 'file', accept: 'image/*', hidden: true }), remove = el('button', { type: 'button' }, '사진 빼기');
+  const crop = POS[key] && open === 'cover' ? frame(d.cover[POS[key]]) : null, img = crop?.img || el('img', { alt: '', class: 'thumb large' }), pick = el('input', { type: 'file', accept: 'image/*', hidden: true }), remove = el('button', { type: 'button' }, '사진 빼기');
+  const note = el('small', { role: 'status' });
+  img.addEventListener('load', () => { const [w, h] = [img.naturalWidth, img.naturalHeight]; note.textContent = file && open === 'cover' && Math.max(w, h) < 1200 ? `작은 사진입니다(${w}×${h}). 표지에서 흐릿하게 보일 수 있습니다.` : ''; });
   const show = async () => {
     remove.hidden = need || !(id || file);
-    img.hidden = !(id || file);
+    (crop?.node || img).hidden = !(id || file);
+    if (crop) requestAnimationFrame(fitFrames);
     if (made) URL.revokeObjectURL(made);
     made = '';
     if (file) img.src = made = URL.createObjectURL(file); else if (id) try { img.src = await pictures.url('smalls', id); } catch { /* 미리보기만 비웁니다 */ }
   };
-  pick.addEventListener('change', () => { if (pick.files[0]) { file = pick.files[0]; show(); } });
-  remove.addEventListener('click', () => { file = null; id = ''; pick.value = ''; show(); });
+  pick.addEventListener('change', () => { if (pick.files[0]) { file = pick.files[0]; crop?.reset(); show(); } });
+  remove.addEventListener('click', () => { file = null; id = ''; pick.value = ''; crop?.reset(); show(); });
   show();
-  return { key, node: el('div', { class: 'm-field' }, el('span', {}, label, need ? '' : el('i', {}, '선택')), img, el('div', { class: 'row' }, el('button', { type: 'button', onclick: () => pick.click() }, value ? '사진 바꾸기' : '사진 고르기'), remove, pick)),
-    read: () => { if (need && !id && !file) throw new Error('사진을 골라 주세요.'); return id; }, file: () => file };
+  return { key, node: el('div', { class: 'm-field' }, el('span', {}, label, need ? '' : el('i', {}, '선택')), crop?.node || img, el('div', { class: 'row' }, el('button', { type: 'button', onclick: () => pick.click() }, value ? '사진 바꾸기' : '사진 고르기'), remove, pick), hint && el('small', {}, hint), note),
+    read: () => { if (need && !id && !file) throw new Error('사진을 골라 주세요.'); return id; }, file: () => file, pos: crop && (() => crop.read()) };
 }
 function formDialog(title, content, onsave) {
   const error = el('p', { class: 'm-error', role: 'alert', hidden: true }), button = el('button', { class: 'm-main' }, '저장'), cancel = el('button', { type: 'button' }, '취소');
@@ -180,7 +211,8 @@ function edit(kind, x) {
     if (kind === 'schedule' && next.end) { if (!isFull(next.start) || !isFull(next.end)) throw new Error('마지막 날을 적으려면 날짜를 모두 2026-10-09처럼 적어 주세요.'); if (next.end < next.start) throw new Error('마지막 날이 시작하는 날보다 빠릅니다.'); }
     if (kind === 'cover' && next.since && !isFull(next.since)) throw new Error('모임을 시작한 날은 2005-02-20처럼 적어 주세요.');
     const picked = fields.filter((f) => f.file?.());
-    if (picked.length) { const { ids } = await uploadPhotos(api, picked.map((f) => f.file()), say); picked.forEach((f, i) => { next[f.key] = ids[i]; }); }
+    if (picked.length) { const { ids } = await uploadPhotos(api, picked.map((f) => f.file()), say, kind === 'cover'); picked.forEach((f, i) => { next[f.key] = ids[i]; }); }
+    for (const f of fields) if (f.pos) { const v = f.pos(); if (v && next[f.key]) next[POS[f.key]] = v; else delete next[POS[f.key]]; }
     if (kind === 'cover') { delete next.id; if (next.img !== d.cover.img) next.alt = ''; }
     say('저장하는 중…');
     await save(change((n) => { if (kind === 'cover') n.cover = next; else if (x) n[kind] = n[kind].map((y) => (y.id === x.id ? next : y)); else if (ORDERED.has(kind)) n[kind].push(next); else n[kind].unshift(next); }), '저장했습니다. 회원 화면에 바로 나옵니다.');

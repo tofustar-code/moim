@@ -1,6 +1,9 @@
 // 회원 페이지와 관리자 화면이 함께 쓰는 기능
 import { SERVER } from './config.js';
 
+// 조금 오래된 브라우저(2022년 이전)에는 없는 기능을 채웁니다.
+AbortSignal.timeout ??= (ms) => { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; };
+
 export const $ = (sel, root = document) => root.querySelector(sel);
 
 // 다른 사이트가 이 화면을 몰래 끼워 넣지 못하게 합니다.
@@ -41,7 +44,7 @@ export async function ask(action, body = {}, keys = {}) {
   for (let left = READS.has(action) ? 2 : 0; ; left--) {
     let data;
     try {
-      const res = await fetch(SERVER, { method: 'POST', body: payload, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, credentials: 'omit', referrerPolicy: 'no-referrer' });
+      const res = await fetch(SERVER, { method: 'POST', body: payload, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(READS.has(action) ? 60000 : 330000) });
       data = await res.json();
     } catch {
       if (left > 0) { await wait(600 + Math.random() * 1200); continue; }
@@ -55,13 +58,13 @@ export async function ask(action, body = {}, keys = {}) {
 let toastTimer;
 export function toast(message, label, action) {
   $('.m-toast')?.remove();
-  document.body.append(el('div', { class: 'm-toast', role: 'status' }, message, label && el('button', { type: 'button', onclick: () => { $('.m-toast')?.remove(); action(); } }, label)));
+  ([...document.querySelectorAll('dialog[open]')].pop() || document.body).append(el('div', { class: 'm-toast', role: 'status' }, message, label && el('button', { type: 'button', onclick: () => { $('.m-toast')?.remove(); action(); } }, label)));
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => $('.m-toast')?.remove(), label ? 9000 : 4000);
 }
 export function dialog(title, ...content) {
   const d = el('dialog', { class: 'm-dialog', 'aria-label': title }, el('h2', {}, title), ...content);
-  d.addEventListener('close', () => d.remove());
+  d.addEventListener('close', () => { const t = $('.m-toast', d); if (t) document.body.append(t); d.remove(); });
   document.body.append(d);
   d.showModal();
   return d;

@@ -70,5 +70,5 @@ export async function backupTab(g) {
       el('div', { class: 'row' }, has && el('button', { type: 'button', class: 'main', onclick: download }, '백업 내려받기'), el('button', { type: 'button', onclick: () => file.click() }, '백업 파일로 복원'), file), say),
     el('section', { class: 'panel' }, el('h2', {}, '이전 내용'), el('p', {}, '저장할 때마다 바로 앞의 내용을 남깁니다. 최근 20번까지 되돌릴 수 있습니다.'),
       versions.length ? el('ul', { class: 'items' }, versions.map((v) => el('li', {}, el('div', { class: 'what' }, `${when(v.at)}에 저장한 내용`), el('button', { type: 'button', onclick: back(v) }, '되돌리기')))) : el('p', { class: 'hint' }, '아직 없습니다.')),
-    el('section', { class: 'panel' }, el('h2', {}, '폴더에서 가져오기'), el('p', {}, `처음 자료를 넣을 때만 씁니다. PC의 6. 모임 > ${g.folder} 폴더를 통째로 고르면 지금 내용이 폴더의 내용으로 바뀝니다.`), el('button', { type: 'button', onclick: () => folder.click() }, '폴더 고르기'), folder)];
+    g.folder && el('section', { class: 'panel' }, el('h2', {}, '폴더에서 가져오기'), el('p', {}, `처음 자료를 넣을 때만 씁니다. PC의 6. 모임 > ${g.folder} 폴더를 통째로 고르면 지금 내용이 폴더의 내용으로 바뀝니다.`), el('button', { type: 'button', onclick: () => folder.click() }, '폴더 고르기'), folder)].filter(Boolean);
 }

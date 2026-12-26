@@ -21,6 +21,9 @@ export function dayText(s) {
   const [y, m, d] = s.split('-').map(Number);
   return !m ? `${y}년` : !d ? `${y}년 ${m}월` : `${y}. ${m}. ${d}.(${'일월화수목금토'[asDate(s).getDay()]})`;
 }
+// 표지에서 보일 부분. '가로 세로'를 백분율로 저장합니다. 예: '50 20'. 없거나 잘못됐으면 가운데
+export const posOf = (v) => { const n = String(v || '').split(' ').map(Number); return n.length === 2 && n.every((x) => x >= 0 && x <= 100) ? n : [50, 50]; };
+export const posCss = (v) => posOf(v).map((x) => `${x}%`).join(' ');
 export const newId = () => 'i' + crypto.randomUUID().replace(/-/g, '').slice(0, 16);
 export const newest = (a, b) => (b.date || '').localeCompare(a.date || '');
 

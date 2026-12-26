@@ -39,8 +39,8 @@ export function photoLoader(api, openBox = async () => null) {
   async function load(img) {
     const id = img.dataset.photo, show = async (kind) => { try { img.src = await url(kind, id); return true; } catch { return false; } };
     if (!id) return;
-    const ok = await show('smalls'), wide = img.clientWidth * Math.min(2, devicePixelRatio || 1) > 800;
-    if (!ok || ('full' in img.dataset && wide)) await show('photos'); // 크게 보이는 사진만 원본으로 바꿉니다
+    const ok = await show('smalls'), wide = img.clientWidth * Math.min(2, devicePixelRatio || 1) > 660;
+    if (!ok || img.dataset.full === 'cover' || ('full' in img.dataset && wide)) await show('photos'); // 표지는 늘, 나머지는 크게 보일 때만 원본으로 바꿉니다
   }
   const seen = new IntersectionObserver((entries) => {
     for (const e of entries) if (e.isIntersecting) { seen.unobserve(e.target); load(e.target); }

@@ -2,10 +2,10 @@
 import { $, el, esc, link, toast } from './common.js';
 import { SECTIONS } from './groups.js';
 import { enter, photoUrl, sendRsvp, watchPhotos } from './member.js';
-import { asDate, dayText, isFull, newest, today } from './model.js';
+import { asDate, dayText, isFull, newest, today, posCss } from './model.js';
 
 const out = 'target="_blank" rel="noopener noreferrer"', DAY = 864e5, FIRST_PHOTOS = 12, FIRST_YEARS = 4;
-const pic = (id, alt = '', full = false) => `<img data-photo="${esc(id)}" ${full ? 'data-full' : ''} alt="${esc(alt)}" decoding="async">`;
+const pic = (id, alt = '', full = false, pos = '') => `<img ${pos ? `data-pos="${esc(pos)}"` : ''} data-photo="${esc(id)}" ${full ? `data-full="${full}"` : ''} alt="${esc(alt)}" decoding="async">`;
 const more = (u, label) => (u ? `<a class="more" href="${link(u)}" ${out}>${label}</a>` : '');
 let data, me, rsvp, preview;
 const view = { filter: '', word: '', all: false, kind: '', years: false }; // 골라 보기 상태
@@ -18,9 +18,9 @@ function since(s) {
   return `<p class="since">${from.getFullYear()}년 ${from.getMonth() + 1}월 ${from.getDate()}일부터 ${years > 0 ? `${years}년, ` : ''}${(Math.round((now - from) / DAY) + 1).toLocaleString('ko-KR')}일째</p>`;
 }
 function cover() {
-  const c = data.cover, imgs = [c.img, c.img2, c.img3].filter(Boolean);
+  const c = data.cover, imgs = [[c.img, c.pos], [c.img2, c.pos2], [c.img3, c.pos3]].filter(([id]) => id);
   return `<section class="cover${imgs.length ? '' : ' plain'}"><div class="wrap"><div><h1>${esc(c.title || document.title)}</h1>${c.text ? `<p>${esc(c.text)}</p>` : ''}${since(c.since)}</div>
-    ${imgs.length ? `<figure class="n${imgs.length}">${imgs.map((id, i) => pic(id, i ? '' : c.alt, true)).join('')}${c.caption ? `<figcaption>${esc(c.caption)}</figcaption>` : ''}</figure>` : ''}</div></section>`;
+    ${imgs.length ? `<figure class="n${imgs.length}">${imgs.map(([id, pos], i) => pic(id, i ? '' : c.alt, 'cover', pos)).join('')}${c.caption ? `<figcaption>${esc(c.caption)}</figcaption>` : ''}</figure>` : ''}</div></section>`;
 }
 
 // ---------- 다음 모임 ----------
@@ -134,10 +134,13 @@ const nameOf = (s) => s.title || SECTIONS[s.id];
 function draw(next) {
   if (next) ({ data, me, rsvp, preview } = next);
   const parts = data.sections.filter((s) => !s.hidden).map((s) => [s, make[s.id]()]).filter(([, html]) => html);
+  const root = document.documentElement.style;
+  if (/^#[0-9a-f]{6}$/i.test(data.cover.color || '')) root.setProperty('--main', data.cover.color); else root.removeProperty('--main');
   if (data.cover.title) document.title = data.cover.title;
   $('.brand').textContent = $('#foot').textContent = data.cover.title || document.title;
   $('#menu').innerHTML = parts.filter(([s]) => s.id !== 'links').map(([s]) => `<a href="#${s.id}">${esc(nameOf(s))}</a>`).join('');
   $('main').innerHTML = cover() + parts.map(([s, html]) => `<section class="part ${s.id}" id="${s.id}"><div class="wrap"><h2>${esc(nameOf(s))}</h2><div class="body">${html}</div></div></section>`).join('');
+  document.querySelectorAll('.cover [data-pos]').forEach((img) => { img.style.objectPosition = posCss(img.dataset.pos); });
   watchPhotos();
 }
 const redraw = (id) => { $(`#${id} .body`).innerHTML = make[id](); watchPhotos(); };
