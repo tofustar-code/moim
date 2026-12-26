@@ -1,12 +1,12 @@
 {
-  "name": "영앤부",
-  "short_name": "영앤부",
+  "name": "Young & 富",
+  "short_name": "Young & 富",
   "lang": "ko",
   "start_url": "index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#ffffff",
+  "background_color": "#ffd43b",
+  "theme_color": "#ffd43b",
   "icons": [
     {
       "src": "icon.png",

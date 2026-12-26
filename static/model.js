@@ -32,6 +32,7 @@ const LISTS = ['links', 'notices', 'schedule', 'photos', 'albums', 'records', 'p
 export function normalize(group, data, images = {}) {
   let d = data?.v === 2 ? structuredClone(data) : data ? { v: 2, ...OLD[group]?.(data, (n) => images[n] || '') } : { v: 2 };
   d.cover = { ...d.cover };
+  if (group === 'young') d.cover.title = d.cover.title?.replace(/富\s*(?:Ⅱ|II)$/, '富'); // 예전 이름으로 저장된 자료도 새 이름으로 보입니다
   for (const k of LISTS) d[k] = (Array.isArray(d[k]) ? d[k] : []).map((x, i) => ({ ...x, id: x.id || `${k[0]}${i}` }));
   const had = Array.isArray(d.sections) ? d.sections.filter((s) => SECTIONS[s.id]) : [];
   d.sections = [...had, ...Object.keys(SECTIONS).filter((id) => !had.some((s) => s.id === id)).map((id) => ({ id }))];
@@ -53,7 +54,7 @@ const OLD = {
     records: o.LOG.map(([date, kind, title, url]) => ({ date, kind, title, url })),
   }),
   young: (o, img) => ({
-    cover: { title: 'Young & 富 Ⅱ', since: '2003-02-08', text: '', img: img(o.COVER.img), alt: o.COVER.alt },
+    cover: { title: 'Young & 富', since: '2003-02-08', text: '', img: img(o.COVER.img), alt: o.COVER.alt },
     links: [...links(o.LINKS), ...[['밴드', o.BAND], ['카페', o.CAFE]].filter(([, u]) => u && !(o.LINKS || []).some((l) => l.url === u)).map(([name, url]) => ({ name, note: '', url }))],
     albums: o.GROUPS.filter((g) => g.trip).map((g) => ({ id: g.id, name: g.name, period: g.period, url: g.album })),
     photos: o.GROUPS.flatMap((g) => g.photos.map((p) => ({ date: toDay(p.date), title: p.title, kind: p.area, img: img(p.img), url: p.link, big: !!p.big, album: g.trip ? g.id : '', title2: p.more?.title || '', url2: p.more?.link || '' }))),

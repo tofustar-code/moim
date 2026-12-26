@@ -1,5 +1,6 @@
 // 회원 로그인과 사진 불러오기. 모임 내용과 사진은 로그인한 뒤에만 서버에서 받습니다.
 import { $, ask, dialog, el, toast } from './common.js';
+import { named } from './named.js';
 import { normalize } from './model.js';
 import { photoLoader } from './photos.js';
 
@@ -62,7 +63,7 @@ function loginForm() {
         button.disabled = false;
         button.textContent = second ? '등록하고 들어가기' : '들어가기';
       },
-    }, el('h1', {}, document.title), el('p', {}, '회원만 볼 수 있는 페이지입니다.'), first, error, button);
+    }, el('h1', {}, named(document.title)), el('p', {}, '회원만 볼 수 있는 페이지입니다.'), first, error, button);
     document.body.append(form);
     $('input', form).focus();
   });

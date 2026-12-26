@@ -1,5 +1,6 @@
 // 회원 화면. 모든 모임이 이 파일 하나를 함께 쓰고, 내용은 관리자 화면에서 고칩니다.
 import { $, el, esc, link, toast } from './common.js';
+import { named } from './named.js';
 import { SECTIONS } from './groups.js';
 import { enter, photoUrl, sendRsvp, watchPhotos } from './member.js';
 import { asDate, dayText, isFull, newest, today, posCss } from './model.js';
@@ -19,7 +20,7 @@ function since(s) {
 }
 function cover() {
   const c = data.cover, imgs = [[c.img, c.pos], [c.img2, c.pos2], [c.img3, c.pos3]].filter(([id]) => id);
-  return `<section class="cover${imgs.length ? '' : ' plain'}"><div class="wrap"><div><h1>${esc(c.title || document.title)}</h1>${c.text ? `<p>${esc(c.text)}</p>` : ''}${since(c.since)}</div>
+  return `<section class="cover${imgs.length ? '' : ' plain'}"><div class="wrap"><div><h1></h1>${c.text ? `<p>${esc(c.text)}</p>` : ''}${since(c.since)}</div>
     ${imgs.length ? `<figure class="n${imgs.length}">${imgs.map(([id, pos], i) => pic(id, i ? '' : c.alt, 'cover', pos)).join('')}${c.caption ? `<figcaption>${esc(c.caption)}</figcaption>` : ''}</figure>` : ''}</div></section>`;
 }
 
@@ -137,9 +138,9 @@ function draw(next) {
   const root = document.documentElement.style;
   if (/^#[0-9a-f]{6}$/i.test(data.cover.color || '')) root.setProperty('--main', data.cover.color); else root.removeProperty('--main');
   if (data.cover.title) document.title = data.cover.title;
-  $('.brand').textContent = $('#foot').textContent = data.cover.title || document.title;
   $('#menu').innerHTML = parts.filter(([s]) => s.id !== 'links').map(([s]) => `<a href="#${s.id}">${esc(nameOf(s))}</a>`).join('');
   $('main').innerHTML = cover() + parts.map(([s, html]) => `<section class="part ${s.id}" id="${s.id}"><div class="wrap"><h2>${esc(nameOf(s))}</h2><div class="body">${html}</div></div></section>`).join('');
+  for (const box of ['.brand', '#foot', '.cover h1']) $(box).replaceChildren(...named(data.cover.title || document.title));
   document.querySelectorAll('.cover [data-pos]').forEach((img) => { img.style.objectPosition = posCss(img.dataset.pos); });
   watchPhotos();
 }
