@@ -1,0 +1,58 @@
+// 모임 자료의 모양을 한 가지로 맞추고 날짜를 읽습니다. 회원 화면과 관리자 화면이 함께 씁니다.
+import { SECTIONS } from './groups.js';
+
+const pad = (n) => String(n).padStart(2, '0');
+// '2026. 10. 9.', '2026-10', '2026' → '2026-10-09', '2026-10', '2026'. 읽을 수 없으면 빈 글자
+export function toDay(text) {
+  const n = String(text ?? '').split('~')[0].match(/\d+/g) || [];
+  if (n.length === 1 && n[0].length === 8) n.splice(0, 1, n[0].slice(0, 4), n[0].slice(4, 6), n[0].slice(6));
+  const [y, m, d] = n.map(Number);
+  if (!(y > 1900 && y < 2200)) return '';
+  if (n.length < 2) return String(y);
+  if (m < 1 || m > 12) return '';
+  if (n.length < 3) return `${y}-${pad(m)}`;
+  return new Date(y, m - 1, d).getDate() === d && d > 0 ? `${y}-${pad(m)}-${pad(d)}` : '';
+}
+export const isFull = (s) => /^\d{4}-\d\d-\d\d$/.test(s || '');
+export const asDate = (s) => { const [y, m = 1, d = 1] = String(s).split('-').map(Number); return new Date(y, m - 1, d); };
+export const today = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
+export function dayText(s) {
+  if (!s) return '';
+  const [y, m, d] = s.split('-').map(Number);
+  return !m ? `${y}년` : !d ? `${y}년 ${m}월` : `${y}. ${m}. ${d}.(${'일월화수목금토'[asDate(s).getDay()]})`;
+}
+export const newId = () => 'i' + crypto.randomUUID().replace(/-/g, '').slice(0, 16);
+export const newest = (a, b) => (b.date || '').localeCompare(a.date || '');
+
+const LISTS = ['links', 'notices', 'schedule', 'photos', 'albums', 'records', 'pages'];
+// 처음에 data.js로 올린 자료도 새 모양으로 바꿉니다. 서버에는 관리자 화면에서 저장할 때 새 모양으로 남습니다.
+export function normalize(group, data, images = {}) {
+  let d = data?.v === 2 ? structuredClone(data) : data ? { v: 2, ...OLD[group]?.(data, (n) => images[n] || '') } : { v: 2 };
+  d.cover = { ...d.cover };
+  for (const k of LISTS) d[k] = (Array.isArray(d[k]) ? d[k] : []).map((x, i) => ({ ...x, id: x.id || `${k[0]}${i}` }));
+  const had = Array.isArray(d.sections) ? d.sections.filter((s) => SECTIONS[s.id]) : [];
+  d.sections = [...had, ...Object.keys(SECTIONS).filter((id) => !had.some((s) => s.id === id)).map((id) => ({ id }))];
+  return d;
+}
+const links = (list) => (list || []).map((l) => ({ name: l.name, note: l.note || '', url: l.url }));
+const OLD = {
+  gosamo: (o, img) => ({
+    cover: { title: '고사모', since: '2005-02-20', text: '', img: img(o.COVER.img), alt: o.COVER.alt, caption: o.COVER.text },
+    links: links(o.LINKS),
+    schedule: o.SCHEDULE.map((s) => ({ id: `s${s.date || s.month}`, name: s.name, start: s.date || s.month || '', note: s.note, cancelled: !!s.cancelled, url: s.cancelled ? '' : `${o.BAND}/post/${o.NOTICE_POST}` })),
+    photos: o.PHOTOS.map((p) => ({ date: `${p.year}-${pad(p.month)}`, title: p.title, img: img(p.img), url: `${o.BAND}/post/${p.post}`, wide: !!p.wide })),
+  }),
+  sarang: (o, img) => ({
+    cover: { title: '사랑나라', text: '겨울에도 여름에도, 함께 떠납니다.', ...Object.fromEntries((o.COVER || []).slice(0, 3).map((c, i) => [['img', 'img2', 'img3'][i], img(c.img)])), alt: o.COVER?.[0]?.alt || '' },
+    links: links(o.LINKS),
+    schedule: [{ id: `s${o.NEXT.start}`, name: o.NEXT.name, place: o.NEXT.place, start: o.NEXT.start, end: o.NEXT.end === o.NEXT.start ? '' : o.NEXT.end, img: img(o.NEXT.img), url: o.NEXT.url }],
+    photos: [...o.TRIPS.map((p) => [p, '여행']), ...o.MEETS.map((p) => [p, '모임'])].map(([p, kind]) => ({ date: p.year ? String(p.year) : '', title: p.title, place: p.place, kind, img: img(p.img), url: p.url, big: !!p.big })),
+    records: o.LOG.map(([date, kind, title, url]) => ({ date, kind, title, url })),
+  }),
+  young: (o, img) => ({
+    cover: { title: 'Young & 富 Ⅱ', since: '2003-02-08', text: '', img: img(o.COVER.img), alt: o.COVER.alt },
+    links: [...links(o.LINKS), ...[['밴드', o.BAND], ['카페', o.CAFE]].filter(([, u]) => u && !(o.LINKS || []).some((l) => l.url === u)).map(([name, url]) => ({ name, note: '', url }))],
+    albums: o.GROUPS.filter((g) => g.trip).map((g) => ({ id: g.id, name: g.name, period: g.period, url: g.album })),
+    photos: o.GROUPS.flatMap((g) => g.photos.map((p) => ({ date: toDay(p.date), title: p.title, kind: p.area, img: img(p.img), url: p.link, big: !!p.big, album: g.trip ? g.id : '', title2: p.more?.title || '', url2: p.more?.link || '' }))),
+  }),
+};

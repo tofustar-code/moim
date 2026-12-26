@@ -1,125 +1,108 @@
+// 모임 관리: 첫 화면, 회원, 백업. 게시물 편집은 editor.js에 있습니다.
 import { $, ask, dialog, el, toast } from './common.js';
+import { GROUPS } from './groups.js';
+import { photoLoader } from './photos.js';
+import { contentTab } from './editor.js';
+import { backupTab } from './backup.js';
 
-const KEY = 'moim-admin', FOLDERS = { gosamo: '1. 고사모', sarang: '2. 사랑나라', young: '5. 영앤부' };
-const NEED = { gosamo: ['SCHEDULE', 'PHOTOS', 'BAND'], sarang: ['NEXT', 'TRIPS', 'MEETS', 'LOG'], young: ['GROUPS', 'BAND', 'CAFE'] };
-let state = null, now = 'gosamo', busy = false;
-const api = async (action, body) => {
+const KEY = 'moim-admin', TABS = [['content', '내용 편집'], ['members', '회원'], ['backup', '백업과 복원']];
+let state = null, turn = 0;
+export const api = async (action, body) => {
   try { return await ask(`admin/${action}`, body, { admin: sessionStorage.getItem(KEY) || '' }); } catch (e) {
     if (e.status === 401) { sessionStorage.removeItem(KEY); show(false); }
+    if (e.status === 404 && e.message === '찾을 수 없습니다.') e.message = '구글 서버 코드가 예전 것입니다. 새 Code.gs를 붙여 넣고 새 버전으로 배포해 주세요.';
     throw e;
   }
 };
-const when = (ms) => new Date(ms).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' });
+export const pictures = photoLoader(api);
+export const setState = (s) => { if (s) state = s; };
+export const when = (ms) => new Date(ms).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' });
+// 올리는 중에 화면을 닫거나 옮기지 않게 합니다.
+let busy = 0;
+export async function working(fn) { busy++; try { return await fn(); } finally { busy--; } }
+addEventListener('beforeunload', (e) => { if (busy) e.preventDefault(); });
 
-function show(on) { $('#login').hidden = on; $('#app').hidden = !on; if (!on) state = null; }
+function show(on) { $('#login').hidden = on; $('#app').hidden = !on; if (!on) { state = null; document.querySelectorAll('dialog').forEach((d) => d.remove()); } }
 
-// ---------- 화면 ----------
-function render(next) {
-  if (next) state = next;
-  const g = state.groups.find((x) => x.id === now);
-  $('#tabs').replaceChildren(...state.groups.map((x) => el('button', { type: 'button', 'aria-pressed': String(x.id === now), onclick: () => { if (busy) return toast('자료를 올리는 중입니다. 끝난 뒤에 바꿔 주세요.'); now = x.id; $('#progress').textContent = ''; render(); } }, x.name)));
-  $('#status').textContent = g.at ? `${when(g.at)}에 올린 자료, 사진 ${g.photos}장` : '아직 올린 자료가 없습니다.';
-  $('#folder').textContent = `6. 모임 > ${FOLDERS[now]}`;
-  $('#open').href = `${now}/`;
-  $('#count').textContent = `${g.users.length}명`;
-  $('#users').replaceChildren(...g.users.map((u) => {
+// ---------- 주소에 따라 화면 바꾸기: #gosamo/content ----------
+let here = location.hash;
+addEventListener('hashchange', () => {
+  if (busy) { if (location.hash !== here) { toast('저장하는 중입니다. 끝난 뒤에 옮겨 주세요.'); location.hash = here; } return; }
+  here = location.hash;
+  route();
+  scrollTo(0, 0);
+});
+export async function route() {
+  if (!state) return;
+  const [id, tab = 'content'] = location.hash.slice(1).split('/'), g = GROUPS.find((x) => x.id === id && x.folder), my = ++turn;
+  if (!g) { document.title = '모임 관리'; return home(); }
+  document.title = `${g.name} | 모임 관리`;
+  const body = el('div', { class: 'tab' }, el('p', { class: 'hint' }, '불러오는 중입니다…'));
+  $('#view').replaceChildren(
+    el('div', { class: 'title' }, el('h1', {}, g.name), el('button', { type: 'button', onclick: () => window.open(`${g.id}/#preview`) }, '회원 화면 미리보기')),
+    el('nav', { class: 'tabs', 'aria-label': `${g.name} 관리` }, TABS.map(([t, name]) => el('a', { href: `#${g.id}/${t}`, 'aria-current': t === tab && 'page' }, name))), body);
+  const info = state.groups.find((x) => x.id === g.id);
+  if (!info) return body.replaceChildren(oldServer());
+  try {
+    const parts = await (tab === 'members' ? membersTab(g, info) : tab === 'backup' ? backupTab(g) : contentTab(g));
+    if (my === turn) body.replaceChildren(...[parts].flat());
+  } catch (e) { if (my === turn) body.replaceChildren(el('p', { class: 'm-error', role: 'alert' }, e.message)); }
+}
+const oldServer = () => el('p', { class: 'warn' }, '구글 서버 코드가 예전 것입니다. Apps Script에 새 Code.gs를 붙여 넣고 배포 > 배포 관리 > 연필 > 새 버전으로 배포해 주세요.');
+
+// ---------- 첫 화면 ----------
+function home() {
+  const go = (href, label, props = {}) => el('a', { class: 'btn', href, ...props }, label), outside = { target: '_blank', rel: 'noopener noreferrer' };
+  $('#view').replaceChildren(el('div', { class: 'title' }, el('h1', {}, '모임 고르기')), ...(state.version >= 2 ? [] : [oldServer()]), el('ul', { class: 'groups' }, GROUPS.map((g) => {
+    if (g.admin) return el('li', {}, el('h2', {}, g.name), el('p', {}, '회원과 게시물을 전용 관리자 화면에서 관리합니다. 비밀번호가 따로 있습니다.'), el('div', { class: 'row' }, go(g.admin, '관리자 화면 열기', { ...outside, class: 'btn main' }), go(g.page, '홈페이지', outside)));
+    const s = state.groups.find((x) => x.id === g.id) || { users: [] }, wait = s.users.filter((u) => u.waiting).length, locked = s.users.filter((u) => u.locked).length;
+    return el('li', {}, el('h2', {}, g.name),
+      el('p', {}, s.at ? `회원 ${s.users.length}명, 사진 ${s.photos}장` : '아직 올린 내용이 없습니다. 백업과 복원에서 폴더를 가져오거나 바로 만들어 보세요.', s.at && el('br'), s.at && `${when(s.at)}에 고침`),
+      wait || locked ? el('p', { class: 'note' }, [wait && `첫 로그인 전 ${wait}명`, locked && `잠긴 회원 ${locked}명`].filter(Boolean).join(', ')) : null,
+      el('div', { class: 'row' }, go(`#${g.id}/content`, '내용 편집', { class: 'btn main' }), go(`#${g.id}/members`, '회원'), go(`#${g.id}/backup`, '백업')));
+  })));
+}
+
+// ---------- 회원 ----------
+function membersTab(g, info) {
+  const redo = (s) => { setState(s); route(); };
+  const form = el('form', { class: 'panel', onsubmit: async (e) => {
+    e.preventDefault();
+    const button = $('button', form);
+    button.disabled = true;
+    try { const r = await working(() => api('add', { group: g.id, names: form.names.value.split('\n') })); redo(r.state); pins(g, r.issued); } catch (err) { toast(err.message); button.disabled = false; }
+  } }, el('h2', {}, '회원 등록'), el('label', { class: 'm-field' }, el('span', {}, '성명을 한 줄에 한 명씩 적어 주세요.'), el('textarea', { name: 'names', rows: 3, required: true })), el('button', { class: 'main' }, '등록하고 임시 PIN 받기'));
+  const list = el('ul', { class: 'items' }, info.users.map((u) => {
     const act = (label, action, question) => el('button', { type: 'button', onclick: async (e) => {
       if (question && !confirm(question)) return;
       e.target.disabled = true;
-      try { const r = await api('user', { id: u.id, action }); render(r.state); if (r.issued.length) pins(r.issued); else toast('처리했습니다.'); } catch (err) { toast(err.message); e.target.disabled = false; }
+      try { const r = await working(() => api('user', { id: u.id, action })); redo(r.state); if (r.issued.length) pins(g, r.issued); else toast('처리했습니다.'); } catch (err) { toast(err.message); e.target.disabled = false; }
     } }, label);
-    const info = [!u.active ? '중지됨' : u.expired ? '임시 PIN 기간 지남' : u.waiting ? '첫 로그인 전' : '사용 중', u.locked && '잠김', u.lastLogin && `마지막 로그인 ${when(u.lastLogin)}`, u.devices && `접속 기기 ${u.devices}대`];
-    return el('li', {}, el('div', {}, el('b', {}, u.name), el('small', {}, info.filter(Boolean).join(', '))),
+    const text = [!u.active ? '중지됨' : u.expired ? '임시 PIN 기간 지남' : u.waiting ? '첫 로그인 전' : '사용 중', u.locked && '잠김', u.lastLogin && `마지막 로그인 ${when(u.lastLogin)}`, u.devices && `접속 기기 ${u.devices}대`];
+    return el('li', {}, el('div', { class: 'what' }, el('b', {}, u.name), el('small', {}, text.filter(Boolean).join(', '))), el('div', { class: 'row' },
       u.locked && act('잠금 해제', 'unlock'), act('PIN 새로 발급', 'reset', `${u.name} 님의 PIN을 새로 발급할까요? 쓰던 PIN과 자동 접속은 해제됩니다.`),
       u.devices > 0 && act('기기 로그아웃', 'logout'), u.active ? act('중지', 'suspend', `${u.name} 님의 접속을 막을까요?`) : act('다시 사용', 'activate'),
-      act('삭제', 'delete', `${u.name} 님을 삭제할까요? 되돌릴 수 없습니다.`));
+      act('삭제', 'delete', `${u.name} 님을 삭제할까요? 되돌릴 수 없습니다.`)));
   }));
+  return [form, el('section', { class: 'panel' }, el('h2', {}, `회원 ${info.users.length}명`), info.users.length ? list : el('p', { class: 'hint' }, '등록한 회원이 없습니다.'))];
 }
-function pins(list) {
-  const d = dialog('임시 PIN', el('p', {}, '이 창을 닫으면 다시 볼 수 없습니다. 회원에게 따로 전해 주세요. 14일 안에 처음 로그인해야 합니다.'),
-    el('table', { class: 'pins' }, el('tr', {}, el('th', {}, '성명'), el('th', {}, '임시 PIN')), list.map((p) => el('tr', {}, el('td', {}, p.name), el('td', { class: 'num' }, p.pin)))),
-    el('div', { class: 'm-actions' }, el('button', { type: 'button', class: 'm-main', onclick: () => d.close() }, '전달할 준비가 됐습니다')));
-}
-
-// ---------- 자료 올리기 ----------
-// data.js는 격리된 틀(reader.html)에서 읽어 값만 받습니다.
-function readData(text) {
-  return new Promise((done, fail) => {
-    const frame = el('iframe', { src: 'reader.html', sandbox: 'allow-scripts', hidden: true });
-    const end = (fn, v) => { clearTimeout(timer); removeEventListener('message', hear); frame.remove(); fn(v); };
-    const hear = (e) => { if (e.source !== frame.contentWindow) return; if (e.data.error) end(fail, new Error(`data.js에 잘못 쓴 곳이 있습니다. (${e.data.error})`)); else end(done, JSON.parse(e.data.json)); };
-    const timer = setTimeout(() => end(fail, new Error('data.js를 읽지 못했습니다.')), 10000);
-    addEventListener('message', hear);
-    frame.addEventListener('load', () => frame.contentWindow.postMessage(text, '*'));
-    document.body.append(frame);
-  });
-}
-function usedImages(v, out = new Set()) {
-  if (Array.isArray(v)) v.forEach((x) => usedImages(x, out));
-  else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { if (k === 'img' && typeof x === 'string') out.add(x); else usedImages(x, out); }
-  return out;
-}
-async function photoId(file) {
-  const hash = await crypto.subtle.digest('SHA-1', await file.arrayBuffer());
-  return 'p' + [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-// 새로 그려서 올리므로 촬영 위치 같은 사진 속 정보는 빠집니다.
-function shrink(img, side, quality, max) {
-  const canvas = document.createElement('canvas');
-  for (; ; side *= 0.85, quality = Math.max(0.65, quality - 0.05)) {
-    const scale = Math.min(1, side / Math.max(img.width, img.height));
-    canvas.width = Math.max(1, Math.round(img.width * scale)); canvas.height = Math.max(1, Math.round(img.height * scale));
-    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-    const data = canvas.toDataURL('image/jpeg', quality);
-    if (data.length <= max || side < 100) return data;
-  }
-}
-async function upload(files) {
-  const group = now, say = (t) => { $('#progress').textContent = t; };
-  const inFolder = (f) => f.webkitRelativePath.split('/').slice(1).join('/').normalize('NFC');
-  const source = files.find((f) => inFolder(f) === 'data.js');
-  if (!source) throw new Error(`고른 폴더에 data.js가 없습니다. ${FOLDERS[group]} 폴더를 골라 주세요.`);
-  say('data.js를 읽는 중입니다.');
-  const data = await readData(await source.text());
-  if (NEED[group].some((k) => data[k] === undefined) || !data.LINKS || !data.COVER) throw new Error(`이 폴더는 ${FOLDERS[group]}의 자료가 아닌 것 같습니다. 위에서 고른 모임과 폴더를 확인해 주세요.`);
-  const names = [...usedImages(data)], byName = new Map(files.filter((f) => inFolder(f).startsWith('images/')).map((f) => [inFolder(f).slice(7), f]));
-  const picked = names.map((n) => [n, byName.get(n) || byName.get(`${n}.jpg`)]), missing = picked.filter(([, f]) => !f).map(([n]) => n);
-  if (missing.length) throw new Error(`images 폴더에 없는 사진이 있습니다: ${missing.join(', ')}`);
-  const images = {}, fileOf = {};
-  for (const [n, f] of picked) { images[n] = await photoId(f); fileOf[images[n]] = f; }
-  const ids = Object.keys(fileOf), have = new Set((await api('have', { ids })).ids), todo = ids.filter((id) => !have.has(id));
-  for (const [i, id] of todo.entries()) {
-    say(`사진을 올리는 중입니다. ${i + 1} / ${todo.length}`);
-    let img;
-    try { img = await createImageBitmap(fileOf[id], { imageOrientation: 'from-image' }); } catch { throw new Error(`열 수 없는 사진입니다: ${fileOf[id].name}`); }
-    await api('photo', { id, data: shrink(img, 1600, 0.86, 880000), small: shrink(img, 640, 0.75, 88000) });
-    img.close();
-  }
-  say('화면에 반영하는 중입니다.');
-  const r = await api('publish', { group, data, images });
-  render(r.state);
-  say(`모두 올렸습니다. 새로 올린 사진 ${todo.length}장, 그대로 둔 사진 ${have.size}장입니다.`);
+function pins(g, list) {
+  const copy = (p) => el('button', { type: 'button', onclick: async (e) => {
+    const text = `[${g.name}] 회원 페이지 안내\n${new URL(`${g.id}/`, location.href.split('#')[0]).href}\n성명: ${p.name}\n임시 PIN: ${p.pin}\n14일 안에 처음 로그인하면서 나만의 PIN을 정해 주세요.`;
+    try { await navigator.clipboard.writeText(text); e.target.textContent = '복사했습니다'; } catch { prompt('아래 글을 복사해 주세요.', text); }
+  } }, '안내 글 복사');
+  const d = dialog('임시 PIN', el('p', {}, '이 창을 닫으면 다시 볼 수 없습니다. 안내 글을 복사해 회원 본인에게만 보내 주세요.'),
+    el('table', { class: 'pins' }, list.map((p) => el('tr', {}, el('td', {}, p.name), el('td', { class: 'num' }, p.pin), el('td', {}, copy(p))))),
+    el('div', { class: 'm-actions' }, el('button', { type: 'button', class: 'm-main', onclick: () => { if (confirm('임시 PIN을 모두 전했나요? 닫으면 다시 볼 수 없습니다.')) d.close(); } }, '닫기')));
+  d.addEventListener('cancel', (e) => e.preventDefault());
 }
 
-$('#choose').addEventListener('click', () => $('#pick').click());
-$('#pick').addEventListener('change', async (e) => {
-  const files = [...e.target.files];
-  e.target.value = '';
-  if (!files.length || busy) return;
-  busy = true;
-  $('#choose').disabled = true;
-  try { await upload(files); } catch (err) { $('#progress').textContent = err.message; } finally { busy = false; $('#choose').disabled = false; }
-});
-$('#add').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const form = e.target, button = $('button', form);
-  button.disabled = true;
-  try { const r = await api('add', { group: now, names: form.names.value.split('\n') }); form.reset(); render(r.state); pins(r.issued); } catch (err) { toast(err.message); } finally { button.disabled = false; }
-});
+// ---------- 접속 기록, 로그인 ----------
 $('#logs').addEventListener('click', async () => {
   try {
     const { logs } = await api('logs');
     const d = dialog('접속 기록', el('div', { class: 'logs' }, el('table', { class: 'pins' }, logs.map((l) => el('tr', {}, el('td', {}, when(l.at)), el('td', {}, l.kind), el('td', {}, [l.who, l.detail].filter(Boolean).join(', ')))))), el('div', { class: 'm-actions' }, el('button', { type: 'button', onclick: () => d.close() }, '닫기')));
+    d.classList.add('big');
   } catch (err) { toast(err.message); }
 });
 $('#logout').addEventListener('click', async () => { try { await api('logout'); } catch { /* 이미 끊긴 상태 */ } sessionStorage.removeItem(KEY); show(false); });
@@ -128,12 +111,14 @@ $('#login').addEventListener('submit', async (e) => {
   const form = e.target, error = $('.m-error', form), button = $('button', form);
   error.hidden = true;
   button.disabled = true;
+  button.textContent = '확인하는 중…';
   try {
     const r = await ask('admin/login', { password: form.password.value });
     sessionStorage.setItem(KEY, r.admin);
     form.reset();
+    state = r.state;
     show(true);
-    render(r.state);
-  } catch (err) { error.textContent = err.message; error.hidden = false; } finally { button.disabled = false; }
+    route();
+  } catch (err) { error.textContent = err.message; error.hidden = false; } finally { button.disabled = false; button.textContent = '로그인'; }
 });
-if (sessionStorage.getItem(KEY)) try { const s = await api('state'); show(true); render(s); } catch (err) { toast(err.message); }
+if (sessionStorage.getItem(KEY)) api('state').then((s) => { state = s; show(true); route(); }, (err) => toast(err.message));

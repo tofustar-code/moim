@@ -19,7 +19,7 @@ export function el(tag, props = {}, ...children) {
     else if (k === 'class') node.className = v;
     else node.setAttribute(k, v === true ? '' : v);
   }
-  node.append(...children.flat().filter((c) => c != null && c !== false));
+  node.append(...children.flat(Infinity).filter((c) => c != null && c !== false));
   return node;
 }
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -32,7 +32,7 @@ function deviceName() {
   return `${os} · ${app}`;
 }
 
-const READS = new Set(['home', 'photos', 'smalls', 'admin/state', 'admin/logs', 'admin/have']);
+const READS = new Set(['home', 'photos', 'smalls', 'admin/state', 'admin/logs', 'admin/have', 'admin/content', 'admin/photos', 'admin/smalls', 'admin/versions']);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 export async function ask(action, body = {}, keys = {}) {
   if (!SERVER) throw Object.assign(new Error('아직 준비 중입니다. 관리자가 서버 주소를 넣으면 들어올 수 있습니다.'), { status: 503 });
@@ -53,14 +53,14 @@ export async function ask(action, body = {}, keys = {}) {
 }
 
 let toastTimer;
-export function toast(message) {
+export function toast(message, label, action) {
   $('.m-toast')?.remove();
-  document.body.append(el('div', { class: 'm-toast', role: 'status' }, message));
+  document.body.append(el('div', { class: 'm-toast', role: 'status' }, message, label && el('button', { type: 'button', onclick: () => { $('.m-toast')?.remove(); action(); } }, label)));
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => $('.m-toast')?.remove(), 4000);
+  toastTimer = setTimeout(() => $('.m-toast')?.remove(), label ? 9000 : 4000);
 }
 export function dialog(title, ...content) {
-  const d = el('dialog', { class: 'm-dialog' }, el('h2', {}, title), ...content);
+  const d = el('dialog', { class: 'm-dialog', 'aria-label': title }, el('h2', {}, title), ...content);
   d.addEventListener('close', () => d.remove());
   document.body.append(d);
   d.showModal();

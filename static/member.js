@@ -1,14 +1,17 @@
 // 회원 로그인과 사진 불러오기. 모임 내용과 사진은 로그인한 뒤에만 서버에서 받습니다.
 import { $, ask, dialog, el, toast } from './common.js';
+import { normalize } from './model.js';
+import { photoLoader } from './photos.js';
 
-const GROUP = document.documentElement.dataset.group, KEY = `moim-${GROUP}-token`, BOX = `moim-${GROUP}-photos`;
+const GROUP = document.documentElement.dataset.group, KEY = `moim-${GROUP}-token`, BOX = `moim-${GROUP}-pics`, HOME = `moim-${GROUP}-home`;
 const token = () => sessionStorage.getItem(KEY) || localStorage.getItem(KEY) || '';
 const kept = () => Boolean(localStorage.getItem(KEY)); // 자동 접속 기기에만 사진을 보관합니다
 const api = (action, body) => ask(action, body, { token: token() });
 function forget() {
   sessionStorage.removeItem(KEY);
   localStorage.removeItem(KEY);
-  try { caches.delete(BOX).catch(() => {}); } catch { /* 지원하지 않는 브라우저 */ }
+  localStorage.removeItem(HOME);
+  try { for (const b of [BOX, `moim-${GROUP}-photos`]) caches.delete(b).catch(() => {}); } catch { /* 지원하지 않는 브라우저 */ }
 }
 const leave = () => { forget(); location.reload(); return new Promise(() => {}); };
 
@@ -88,71 +91,58 @@ function setupAccount(name) {
 }
 
 // ---------- 들어가기 ----------
-let images = {};
-export async function enter() {
-  let home;
-  if (token()) {
-    const note = el('p', { class: 'm-wait', role: 'status' }, '불러오는 중입니다…');
+const openBox = async () => { try { return kept() ? await caches.open(BOX) : null; } catch { return null; } };
+let loader = photoLoader(api, openBox);
+export const watchPhotos = (root) => loader.watch(root);
+export const photoUrl = (kind, id) => loader.url(kind, id);
+export const sendRsvp = (event, answer) => api('rsvp', { event, answer });
+
+function store(home) { if (kept()) try { localStorage.setItem(HOME, JSON.stringify(home)); } catch { /* 저장 공간이 부족해도 화면은 보입니다 */ } }
+function stored() { try { return kept() ? JSON.parse(localStorage.getItem(HOME)) : null; } catch { return null; } }
+
+// draw(내용, 처음인지)를 부릅니다. 자동 접속 기기에서는 저장해 둔 내용을 먼저 보이고, 바뀐 것이 있으면 다시 그립니다.
+export async function enter(draw) {
+  const open = (home) => {
+    document.body.classList.remove('locked');
+    draw({ data: normalize(GROUP, home.data, home.images), me: home.me, rsvp: home.rsvp || [], preview });
+  };
+  const empty = () => document.body.append(el('p', { class: 'm-wait' }, '아직 올린 내용이 없습니다. 관리자에게 알려 주세요.'));
+  const note = el('p', { class: 'm-wait', role: 'status' }, '불러오는 중입니다…');
+  // 관리자 화면에서 연 미리보기
+  const admin = location.hash === '#preview' && sessionStorage.getItem('moim-admin'), preview = Boolean(admin);
+  if (admin) {
+    const read = (action, body) => ask(`admin/${action}`, { ...body, group: GROUP }, { admin });
+    loader = photoLoader(read);
     document.body.append(note);
-    try { home = await api('home'); note.remove(); } catch (e) {
+    try {
+      const home = await read('content');
+      note.remove();
+      $('#account').hidden = true;
+      return home.data ? open({ ...home, me: { name: '관리자', id: '' } }) : empty();
+    } catch (e) { note.textContent = e.message; return; }
+  }
+  const saved = token() ? stored() : null;
+  let home;
+  if (saved?.data) { setupAccount(saved.me.name); open(saved); }
+  if (token()) {
+    if (!saved?.data) document.body.append(note);
+    try { home = await api('home', saved?.at ? { at: saved.at } : {}); note.remove(); } catch (e) {
       if (e.status === 401) return leave();
+      if (saved?.data) toast('새 내용을 확인하지 못했습니다. 저장해 둔 내용을 보여 드립니다.');
       note.textContent = e.message;
-      throw e;
+      return;
     }
   } else home = await loginForm();
-  setupAccount(home.me.name);
-  if (!home.data) {
-    document.body.append(el('p', { class: 'm-wait' }, '아직 올린 자료가 없습니다. 관리자에게 알려 주세요.'));
-    return new Promise(() => {});
+  if (home.same) {
+    const changed = JSON.stringify(home.rsvp) !== JSON.stringify(saved.rsvp);
+    home = { ...saved, rsvp: home.rsvp, me: home.me };
+    store(home);
+    if (changed) open(home);
+    return;
   }
-  images = home.images;
-  dropOld(Object.values(images));
-  document.body.classList.remove('locked');
-  return home.data;
+  if (!saved?.data) setupAccount(home.me.name);
+  if (!home.data) return empty();
+  store(home);
+  open(home);
+  loader.dropOld(Object.values(home.images));
 }
-
-// ---------- 사진 ----------
-const got = new Map();
-const openBox = async () => { try { return kept() ? await caches.open(BOX) : null; } catch { return null; } };
-const boxKey = (kind, id) => new URL(`${kind}/${id}`, location.href).href;
-async function dropOld(ids) { // 내린 사진은 기기에서도 지웁니다
-  const box = await openBox(), keep = new Set(ids.flatMap((id) => [boxKey('photos', id), boxKey('smalls', id)]));
-  for (const r of (await box?.keys()) || []) if (!keep.has(r.url)) box.delete(r);
-}
-// 거의 동시에 필요한 사진을 묶어 받고, 한 번에 세 묶음까지만 보냅니다.
-function queue(kind, size) {
-  const waiting = [];
-  let running = 0, timer = 0;
-  const pump = () => {
-    timer = 0;
-    while (running < 3 && waiting.length) {
-      const jobs = waiting.splice(0, size);
-      running++;
-      api(kind, { ids: jobs.map((j) => j.id) }).then(({ photos }) => jobs.forEach((j) => (photos[j.id] ? j.done(photos[j.id]) : j.fail(new Error('사진 없음')))), (e) => jobs.forEach((j) => j.fail(e)))
-        .finally(() => { running--; pump(); });
-    }
-  };
-  return (id) => new Promise((done, fail) => { waiting.push({ id, done, fail }); timer ||= setTimeout(pump, 30); });
-}
-const from = { photos: queue('photos', 4), smalls: queue('smalls', 20) };
-function photo(kind, id) {
-  const key = `${kind}/${id}`;
-  if (!got.has(key)) got.set(key, (async () => {
-    const box = await openBox(), saved = await box?.match(boxKey(kind, id));
-    if (saved) return saved.text();
-    const data = await from[kind](id);
-    box?.put(boxKey(kind, id), new Response(data)).catch(() => {});
-    return data;
-  })().catch((e) => { got.delete(key); throw e; }));
-  return got.get(key);
-}
-async function load(img) {
-  const id = images[img.dataset.photo], show = async (kind) => { try { img.src = await photo(kind, id); } catch { /* 사진 자리는 비워 둡니다 */ } };
-  if (!id) return;
-  await show('smalls');
-  if ('full' in img.dataset) await show('photos'); // 크게 보이는 사진은 원본으로 바꿉니다
-}
-const seen = new IntersectionObserver((entries) => {
-  for (const e of entries) if (e.isIntersecting) { seen.unobserve(e.target); load(e.target); }
-}, { rootMargin: '400px' });
-export const watchPhotos = () => document.querySelectorAll('img[data-photo]').forEach((img) => seen.observe(img));
