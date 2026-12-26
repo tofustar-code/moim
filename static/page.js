@@ -1,9 +1,9 @@
 // 회원 화면. 모든 모임이 이 파일 하나를 함께 쓰고, 내용은 관리자 화면에서 고칩니다.
-import { $, el, esc, link, toast } from './common.js?v=5';
-import { named } from './named.js?v=5';
-import { SECTIONS } from './groups.js?v=5';
-import { enter, photoUrl, sendRsvp, watchPhotos } from './member.js?v=5';
-import { asDate, dayText, isFull, newest, today, posCss } from './model.js?v=5';
+import { $, el, esc, link, toast } from './common.js?v=6';
+import { named } from './named.js?v=6';
+import { SECTIONS } from './groups.js?v=6';
+import { enter, photoUrl, sendRsvp, watchPhotos } from './member.js?v=6';
+import { asDate, dayText, isFull, newest, today, posCss, sortLinks } from './model.js?v=6';
 
 const out = 'target="_blank" rel="noopener noreferrer"', DAY = 864e5, FIRST_PHOTOS = 12, FIRST_YEARS = 4;
 const pic = (id, alt = '', full = false, pos = '') => `<img ${pos ? `data-pos="${esc(pos)}"` : ''} data-photo="${esc(id)}" ${full ? `data-full="${full}"` : ''} alt="${esc(alt)}" decoding="async">`;
@@ -64,8 +64,8 @@ const feePage = () => (preview ? 'fee.html#admin' : 'fee.html');
 function linkList() {
   if (!fee) return data.links;
   const at = data.links.findIndex((l) => l.name === '회비'), rest = data.links.filter((l) => l.name !== '회비');
-  rest.splice(Math.max(0, at), 0, { name: '회비', note: '잔액과 납부 현황', own: feePage() });
-  return rest;
+  rest.splice(Math.max(0, at), 0, { name: '회비', own: feePage() });
+  return sortLinks(document.documentElement.dataset.group, rest);
 }
 const linksHtml = () => (linkList().length ? `<ul class="link-list">${linkList().map((l) => `<li><a href="${l.own || link(l.url)}" ${l.own ? '' : out}><b>${esc(l.name)}</b>${l.note ? `<span>${esc(l.note)}</span>` : ''}</a></li>`).join('')}</ul>` : '');
 

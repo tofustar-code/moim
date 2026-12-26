@@ -1,10 +1,10 @@
 // 백업과 복원: 이전 내용, 사진까지 담은 백업 파일, 처음 자료 폴더
-import { $, el, toast } from './common.js?v=5';
-import { api, route, setState, when, working } from './admin.js?v=5';
-import { load } from './editor.js?v=5';
-import { normalize } from './model.js?v=5';
-import { clean } from './fee-model.js?v=5';
-import { readData, uploadPhotos, usedImages } from './upload.js?v=5';
+import { $, el, toast } from './common.js?v=6';
+import { api, route, setState, when, working } from './admin.js?v=6';
+import { load } from './editor.js?v=6';
+import { normalize } from './model.js?v=6';
+import { clean } from './fee-model.js?v=6';
+import { readData, uploadPhotos, usedImages } from './upload.js?v=6';
 
 export async function backupTab(g) {
   const [now, { versions }] = await Promise.all([load(g), api('versions', { group: g.id })]);

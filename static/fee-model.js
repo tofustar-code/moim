@@ -11,6 +11,13 @@ export function guessKind(type, title) {
   return (rules.find(([r]) => r.test(t)) || [0, type === 'in' ? '기타 수입' : '기타 지출'])[1];
 }
 
+// 여행 경비의 분류
+export const SUBS = ['항공', '숙소', '교통', '식비', '관광', '쇼핑과 선물', '기타'];
+export function guessSub(title) {
+  const t = String(title || ''), rules = [[/항공|비행|공항세/, '항공'], [/호텔|숙소|숙박|리조트|펜션|콘도/, '숙소'], [/택시|버스|지하철|기차|열차|KTX|렌트|그랩|주유|주차|통행|배편|페리|기사/i, '교통'], [/식사|아침|점심|저녁|조식|중식|석식|식당|카페|커피|맥주|술|간식|과일|물값|회식/, '식비'], [/입장|투어|마사지|체험|관람|공연|가이드|크루즈/, '관광'], [/선물|기념|쇼핑|면세/, '쇼핑과 선물']];
+  return (rules.find(([r]) => r.test(t)) || [0, '기타'])[1];
+}
+
 // ---------- 달 ----------
 export const monthNow = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
 export const dayNow = (d = new Date()) => `${monthNow(d)}-${pad(d.getDate())}`;

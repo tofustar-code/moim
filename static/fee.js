@@ -1,12 +1,17 @@
 // 회비 화면. 고사모와 사랑나라가 함께 쓰고, 모임에 따라 정산 방식이 다릅니다.
-import { $, dialog, el, toast } from './common.js?v=5';
-import { enterFee } from './member.js?v=5';
-import { dayText, toDay } from './model.js?v=5';
-import { KINDS, addMonth, balance, balanceAt, byKind, calc, clean, dayNow, duesIn, eventSum, feeAt, guessKind, heads, isOn, ledger, monthNow, newId, owed, paidIn, setDue, won, years } from './fee-model.js?v=5';
+import { $, dialog, el, toast } from './common.js?v=6';
+import { enterFee } from './member.js?v=6';
+import { dayText, toDay } from './model.js?v=6';
+import { KINDS, SUBS, addMonth, balance, balanceAt, byKind, calc, clean, dayNow, duesIn, eventSum, feeAt, guessKind, guessSub, heads, isOn, ledger, monthNow, newId, owed, paidIn, setDue, won, years } from './fee-model.js?v=6';
+import { average, stale } from './rates.js?v=6';
 
-const GROUP = document.documentElement.dataset.group, TRIP = GROUP === 'sarang'; // 사랑나라: 외화, 참가자, 숙소까지 정산
-const NAME = document.title.replace(' 회비', ''), EVENT = TRIP ? '여행 정산' : '모임 정산', ONE = TRIP ? '여행' : '모임';
-const CUR = [['USD', '달러'], ['VND', '베트남 동'], ['JPY', '일본 엔'], ['CNY', '중국 위안'], ['EUR', '유로'], ['THB', '태국 바트'], ['TWD', '대만 달러'], ['PHP', '필리핀 페소']];
+const GROUP = document.documentElement.dataset.group, TRIP = GROUP === 'sarang'; // 사랑나라는 모든 정산이 여행입니다
+const NAME = document.title.replace(' 회비', ''), isTrip = (ev) => Boolean(ev) && (TRIP || Boolean(ev.trip));
+const CUR = [['USD', '달러'], ['VND', '베트남 동'], ['JPY', '일본 엔'], ['CNY', '중국 위안'], ['EUR', '유로'], ['THB', '태국 바트'], ['TWD', '대만 달러'], ['PHP', '필리핀 페소'], ['SGD', '싱가포르 달러'], ['MYR', '말레이시아 링깃'], ['IDR', '인도네시아 루피아'], ['HKD', '홍콩 달러'], ['LAK', '라오스 킵'], ['KHR', '캄보디아 리엘'], ['MNT', '몽골 투그릭'], ['TRY', '튀르키예 리라'], ['GBP', '영국 파운드'], ['CHF', '스위스 프랑'], ['CZK', '체코 코루나'], ['AUD', '호주 달러'], ['NZD', '뉴질랜드 달러'], ['CAD', '캐나다 달러']];
+// 여행지마다 쓰는 돈. 달러는 어느 나라든 함께 넣습니다.
+const PLACES = [['국내', ''], ['태국', 'THB'], ['베트남', 'VND'], ['일본', 'JPY'], ['중국', 'CNY'], ['대만', 'TWD'], ['필리핀', 'PHP'], ['싱가포르', 'SGD'], ['말레이시아', 'MYR'], ['인도네시아', 'IDR'], ['홍콩', 'HKD'], ['라오스', 'LAK'], ['캄보디아', 'KHR'], ['몽골', 'MNT'], ['미국', 'USD'], ['유럽(유로)', 'EUR'], ['튀르키예', 'TRY'], ['영국', 'GBP'], ['스위스', 'CHF'], ['체코', 'CZK'], ['호주', 'AUD'], ['뉴질랜드', 'NZD'], ['캐나다', 'CAD']];
+const rateText = (r) => { const unit = r.rate < 10 ? 100 : 1; return `${unit} ${curName(r.code)} = ${(r.rate * unit).toLocaleString('ko-KR', { maximumFractionDigits: 2 })}원`; };
+const rateFrom = (r) => (!r.auto ? '직접 적음' : r.auto.early ? `여행 전이라 ${full(r.auto.to)} 환율` : `${full(r.auto.from)}${r.auto.to === r.auto.from ? '' : ` ~ ${full(r.auto.to)}`} 평균`);
 const curName = (c) => CUR.find(([k]) => k === c)?.[1] || c;
 const n = (v) => Math.round(v).toLocaleString('ko-KR'), w = (v) => `${n(v)}원`, man = (v) => String(Math.round(v / 100) / 100);
 const day = (s) => { const [y, m, d] = String(s || '').split('-').map(Number); return d ? `${m}. ${d}.` : m ? `${m}월` : y ? `${y}년` : ''; };
@@ -14,7 +19,7 @@ const full = (s) => dayText(s).replace(/\(.\)$/, '');
 const btn = (label, onclick, props = {}) => el('button', { type: 'button', class: 'more', onclick, ...props }, label);
 
 let d = null, io, at = 0, can = false, me = { name: '' }, tab = 'home', year = new Date().getFullYear();
-const TABS = [['home', '총괄'], ['dues', '회비'], ['book', '수입·지출'], ['events', EVENT], ['info', '회비 안내']];
+const TABS = [['home', '총괄'], ['dues', '회비'], ['book', '수입·지출'], ['trips', '여행'], ...(TRIP ? [] : [['events', '모임 정산']]), ['info', '회비 안내']];
 
 // ---------- 저장 ----------
 // 고치면 화면은 바로 바뀌고, 잠시 모았다가 한 번에 저장합니다. 다른 사람이 먼저 고쳤으면 새 자료에 다시 적용합니다.
@@ -106,6 +111,7 @@ function table(cols, list, empty) {
   list.forEach(add);
   return {
     node: el('div', { class: 'rows' }, el('div', { class: 'scroll' }, el('table', {}, el('thead', {}, el('tr', {}, cols.map((c) => el('th', {}, c[1])), el('th', {}, ''))), body)), el('button', { type: 'button', onclick: () => { add(empty()); $('input', rows.at(-1).tr).focus(); } }, '줄 추가')),
+    set: (next) => { rows.length = 0; body.replaceChildren(); next.forEach(add); },
     read: () => rows.map(({ x, cells }) => ({ ...x, ...Object.fromEntries(cols.map(([k, , type], i) => [k, type === 'check' ? cells[i].checked : cells[i].value.trim()])) })),
   };
 }
@@ -148,9 +154,12 @@ function bars(title, list) {
   const kinds = byKind(list), top = Math.max(1, ...kinds.map(([, v]) => v));
   return el('div', {}, el('h3', {}, `${title} 분류`), kinds.length ? el('ul', { class: 'bars' }, kinds.map(([k, v]) => { const bar = el('i'); bar.style.width = `${Math.max(1, v / top * 100)}%`; return el('li', {}, el('span', {}, k), el('b', {}, w(v)), bar); })) : el('p', { class: 'soft' }, '아직 없습니다.'));
 }
-async function copyText() {
+function copyText() {
   const b = ledger(d, year), t = new Date(), kinds = (l) => byKind(l).map(([k, v]) => `- ${k}: ${w(v)}`).join('\n');
   const s = `[${NAME}] ${year}년 회비 ${year < t.getFullYear() ? '결산' : `현황(${t.getMonth() + 1}. ${t.getDate()}. 현재)`}\n이월: ${w(b.carry)}\n수입: ${w(b.income)}\n${kinds(b.in)}\n지출: ${w(b.spent)}\n${kinds(b.out)}\n잔액: ${w(b.left)}`;
+  copy(s);
+}
+async function copy(s) {
   try { await navigator.clipboard.writeText(s); toast('복사했습니다. 밴드나 카카오톡에 붙여 넣으세요.'); } catch { prompt('아래 글을 복사해 주세요.', s); }
 }
 function bankForm() {
@@ -204,32 +213,41 @@ function bulk() {
 
 // ---------- 수입과 지출 ----------
 const eventsNew = () => [...d.events].sort((a, b) => (b.start || '').localeCompare(a.start || ''));
-function entryFields(e) {
+// trip: 여행 탭에서 그 여행의 지출만 적을 때
+function entryFields(e, trip) {
   const box = el('div', { class: 'entry' }), type = el('div', { class: 'chips', role: 'group', 'aria-label': '수입과 지출' }), preview = el('small', { 'aria-live': 'polite' });
   let kindSet = Boolean(e.id), now = e.type;
-  const kind = el('select', { name: 'kind', onchange: () => { kindSet = true; } }), title = text('title', e.title, { required: true, placeholder: '예: 송년모임 저녁' }), amount = text('amount', e.amount ? String(e.amount) : '', { required: true, inputmode: 'text', placeholder: '42000*8도 됩니다' });
-  const event = pick('event', [['', '없음'], ...eventsNew().map((v) => [v.id, v.name])], e.event), cur = el('select', { name: 'cur' }), curBox = el('label', { class: 'm-field' }, el('span', {}, '돈 종류'), cur);
-  const guess = () => (TRIP && event.value && now === 'out' ? '여행과 번개' : guessKind(now, title.value));
+  const kind = el('select', { name: 'kind', onchange: () => { kindSet = true; } }), title = text('title', e.title, { required: true, placeholder: trip ? '예: 방콕 항공권' : '예: 송년모임 저녁' }), amount = text('amount', e.amount ? String(e.amount) : '', { required: true, inputmode: 'text', placeholder: '42000*8도 됩니다' });
+  const event = pick('event', [['', '없음'], ...eventsNew().map((v) => [v.id, v.name])], e.event), curBtns = el('div', { class: 'chips' }), curBox = el('div', { class: 'cur', role: 'group', 'aria-label': '돈 종류' }, el('span', {}, '돈 종류'), curBtns);
+  let cur = e.cur || '', subSet = Boolean(e.sub);
+  const sub = pick('sub', SUBS.map((s) => [s, s]), e.sub || guessSub(e.title), { onchange: () => { subSet = true; } }), subBox = field('여행 분류', sub), evNow = () => d.events.find((v) => v.id === event.value);
+  const guess = () => (isTrip(evNow()) ? (now === 'out' ? '여행과 번개' : '참가비') : guessKind(now, title.value));
   const kinds = () => { const old = kind.value; kind.replaceChildren(...KINDS[now].map((k) => el('option', { value: k }, k))); kind.value = kindSet && KINDS[now].includes(old || e.kind) ? old || e.kind : guess(); };
-  const money = () => { const rates = d.events.find((v) => v.id === event.value)?.rates || [], old = cur.value || e.cur || ''; curBox.hidden = !rates.length; cur.replaceChildren(el('option', { value: '' }, '원'), ...rates.map((r) => el('option', { value: r.code }, `${curName(r.code)} (1 = ${r.rate}원)`))); cur.value = old; if (cur.selectedIndex < 0) cur.value = ''; };
-  const show = () => { const v = calc(amount.value), rate = d.events.find((x) => x.id === event.value)?.rates.find((r) => r.code === cur.value)?.rate; preview.textContent = Number.isNaN(v) ? '' : cur.value ? `${n(v)} ${curName(cur.value)} = ${w(v * rate)}` : w(v); };
-  const flip = (t) => { now = t; type.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.t === t))); kindSet = false; kinds(); };
+  const money = () => {
+    const rates = evNow()?.rates || [];
+    if (!rates.some((r) => r.code === cur)) cur = '';
+    curBox.hidden = !rates.length;
+    subBox.hidden = now !== 'out' || !isTrip(evNow());
+    curBtns.replaceChildren(...[['', '원'], ...rates.map((r) => [r.code, curName(r.code)])].map(([code, label]) => el('button', { type: 'button', 'data-cur': code, 'aria-pressed': String(code === cur), onclick: () => { cur = code; curBtns.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cur === cur))); show(); } }, label)));
+  };
+  const show = () => { const v = calc(amount.value), r = evNow()?.rates.find((x) => x.code === cur); preview.textContent = r ? `${Number.isNaN(v) ? '' : `${n(v)} ${curName(cur)} = ${w(v * r.rate)}. `}${rateText(r)}` : Number.isNaN(v) ? '' : w(v); };
+  const flip = (t) => { now = t; type.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.t === t))); kindSet = false; kinds(); subBox.hidden = now !== 'out' || !isTrip(evNow()); };
   type.append(...[['out', '지출'], ['in', '수입']].map(([t, label]) => el('button', { type: 'button', 'data-t': t, onclick: () => flip(t) }, label)));
-  title.addEventListener('input', () => { if (!kindSet) kinds(); });
+  title.addEventListener('input', () => { if (!kindSet) kinds(); if (!subSet) sub.value = guessSub(title.value); });
   event.addEventListener('change', () => { money(); show(); if (!kindSet) kinds(); });
   box.addEventListener('input', show);
-  cur.addEventListener('change', show);
   const set = kindSet;
   flip(e.type);
   if (set) { kindSet = true; kind.value = KINDS[now].includes(e.kind) ? e.kind : guessKind(now, e.title); }
   money();
   show();
-  box.append(type, field('날짜', dayInput('date', e.date, '날짜')), el('label', { class: 'm-field wide-f' }, el('span', {}, '내역'), title), el('label', { class: 'm-field' }, el('span', {}, '금액'), amount, preview), field('분류', kind), field(EVENT, event), curBox, check('plan', '아직 내지 않은 예정 금액', e.plan));
-  return { box, title, amount, reset: () => { title.value = amount.value = ''; kindSet = false; kinds(); show(); $('[name=plan]', box).checked = false; title.focus(); }, refresh: () => { const v = event.value; event.replaceChildren(el('option', { value: '' }, '없음'), ...eventsNew().map((x) => el('option', { value: x.id }, x.name))); event.value = v; if (event.selectedIndex < 0) event.value = ''; money(); }, read: (f) => {
+  box.append(type, field('날짜', dayInput('date', e.date, '날짜')), el('label', { class: 'm-field wide-f' }, el('span', {}, '내역'), title), el('label', { class: 'm-field' }, el('span', {}, '금액'), amount, preview), curBox, trip ? '' : field('분류', kind), subBox, trip ? '' : field(TRIP ? '여행' : '여행과 모임', event), check('plan', '아직 내지 않은 예정 금액', e.plan));
+  return { box, title, amount, reset: () => { title.value = amount.value = ''; kindSet = subSet = false; kinds(); show(); $('[name=plan]', box).checked = false; title.focus(); }, refresh: () => { const v = trip ? trip.id : event.value; event.replaceChildren(el('option', { value: '' }, '없음'), ...eventsNew().map((x) => el('option', { value: x.id }, x.name))); event.value = v; if (event.selectedIndex < 0) event.value = ''; money(); show(); }, read: (f) => {
     const amountV = readMoney(f.amount.value, '금액'), out = { id: e.id || newId(), type: now, date: readDay(f.date.value, '날짜', true), title: f.title.value.trim(), kind: kind.value, amount: amountV };
     if (!out.title) throw new Error('내역을 적어 주세요.');
     if (event.value) out.event = event.value;
-    if (cur.value && !curBox.hidden) out.cur = cur.value;
+    if (cur) out.cur = cur;
+    if (now === 'out' && isTrip(evNow())) out.sub = sub.value;
     if (f.plan.checked) out.plan = true;
     return out;
   } };
@@ -288,46 +306,129 @@ function book() {
     el('div', { class: 'two' }, side('수입', b.in, b.carry + b.income, line({ first: true, date: `${year}-01-01`, title: '지난해에서 이월', kind: '이월', won: b.carry })), side('지출', b.out, b.spent))].flat();
 }
 
-// ---------- 정산 ----------
+// ---------- 여행과 모임 정산 ----------
+function trips() {
+  const list = eventsNew().filter(isTrip);
+  return [el('div', { class: 'head' }, el('h2', {}, '여행 경비'), can ? el('div', { class: 'acts' }, btn('여행 추가', () => eventForm(null, true), { class: 'more main' })) : ''),
+    el('p', { class: 'soft' }, `여기에 적은 지출은 ${NAME} 장부에 바로 더해집니다.${can ? ' 달러나 현지 돈으로 적으면 여행일 평균 환율로 바꿔 넣습니다.' : ''}`),
+    list.length ? list.map(eventCard) : el('p', {}, '아직 여행이 없습니다.')].flat();
+}
 function events() {
-  return [el('div', { class: 'head' }, el('h2', {}, EVENT), can ? el('div', { class: 'acts' }, btn(`${ONE} 추가`, () => eventForm(), { class: 'more main' })) : ''),
-    el('p', { class: 'soft' }, `수입·지출에 적을 때 ${ONE} 이름을 고르면 이곳에 모여 1인 비용까지 나옵니다.`),
-    d.events.length ? eventsNew().map(eventCard) : el('p', {}, `아직 ${ONE} 정산이 없습니다.`)].flat();
+  const list = eventsNew().filter((ev) => !isTrip(ev));
+  return [el('div', { class: 'head' }, el('h2', {}, '모임 정산'), can ? el('div', { class: 'acts' }, btn('모임 추가', () => eventForm(null, false), { class: 'more main' })) : ''),
+    el('p', { class: 'soft' }, '수입·지출에 적을 때 모임 이름을 고르면 이곳에 모여 1인 비용까지 나옵니다.'),
+    list.length ? list.map(eventCard) : el('p', {}, '아직 모임 정산이 없습니다.')].flat();
+}
+// 여행마다 입력 칸을 하나씩 두어, 화면을 다시 그려도 적던 것이 남습니다.
+const tripForms = new Map();
+function tripForm(ev) {
+  if (!tripForms.has(ev.id)) {
+    const today = dayNow(), last = ev.end || ev.start, f = entryFields({ type: 'out', event: ev.id, date: today > last ? last : today }, ev), error = el('p', { class: 'm-error', role: 'alert', hidden: true });
+    const form = el('form', { class: 'quick', 'aria-label': `${ev.name} 적기`, onsubmit: (e_) => {
+      e_.preventDefault();
+      error.hidden = true;
+      try { const e = f.read(form.elements); act(`${ev.name}: ${e.title}`, (x) => { if (!x.entries.some((y) => y.id === e.id)) x.entries.push(e); }); f.reset(); }
+      catch (err) { error.textContent = err.message; error.hidden = false; }
+    } }, f.box, error, el('button', { class: 'more main' }, '경비 넣기'));
+    tripForms.set(ev.id, { form, f });
+  }
+  const t = tripForms.get(ev.id);
+  t.f.refresh();
+  return t.form;
 }
 function eventCard(ev, i) {
-  const s = eventSum(d, ev), facts = [['쓴 돈', w(s.spent)], s.plan && ['낼 돈', w(s.plan)], s.income && ['참가비 수입', w(s.income)], s.income && ['회비에서 쓴 돈', w(s.fund)], s.people && ['참석', `${s.people}명`], s.people && ['1인 비용', w(s.each)]].filter(Boolean);
-  const showMate = (p) => [p.self && '본인', p.mate && '동반', +p.kids && `자녀 ${p.kids}명`].filter(Boolean).join(', ') || '불참';
+  const trip = isTrip(ev), s = eventSum(d, ev), facts = [['쓴 돈', w(s.spent)], s.plan && ['낼 돈', w(s.plan)], s.income && ['참가비 수입', w(s.income)], s.income && ['회비에서 쓴 돈', w(s.fund)], s.people && ['참석', `${s.people}명`], s.people && ['1인 비용', w(s.each)]].filter(Boolean);
+  const showMate = (p) => [p.self && '본인', p.mate && '동반', +p.kids && `자녀 ${p.kids}명`].filter(Boolean).join(', ') || '불참', out = s.all.filter((e) => e.type === 'out' && !e.plan);
   return el('details', { class: 'post', open: i === 0 }, el('summary', {}, el('b', {}, ev.name), el('time', {}, [full(ev.start), ev.end && ev.end !== ev.start && full(ev.end)].filter(Boolean).join(' ~ '))),
     el('div', { class: 'ev' }, el('dl', { class: 'facts' }, facts.map(([k, v]) => el('div', {}, el('dt', {}, k), el('dd', {}, v)))),
-      ev.rates.length ? el('p', { class: 'soft' }, `환율: ${ev.rates.map((r) => `1 ${curName(r.code)} = ${r.rate}원`).join(', ')}`) : '',
-      s.all.length ? el('ul', { class: 'lines' }, s.all.map((e) => line({ ...e, kind: [e.plan && '예정', e.type === 'in' && '수입'].filter(Boolean).join(', ') }))) : el('p', { class: 'soft' }, '아직 적은 금액이 없습니다.'),
+      ev.rates.length ? el('p', { class: 'soft' }, `환율: ${ev.rates.map(rateText).join(', ')} (${[...new Set(ev.rates.map(rateFrom))].join(', ')})`) : '',
+      can && trip ? tripForm(ev) : '',
+      trip && out.some((e) => e.sub) ? bars('경비', out.map((e) => ({ ...e, kind: e.sub || '기타' }))) : '',
+      s.all.length ? el('ul', { class: 'lines' }, s.all.map((e) => line({ ...e, kind: [e.plan && '예정', e.type === 'in' && '수입', e.sub].filter(Boolean).join(', ') }))) : el('p', { class: 'soft' }, '아직 적은 금액이 없습니다.'),
       ev.people.length || ev.rooms.length ? el('div', { class: 'two' }, ev.people.length ? el('div', {}, el('h3', {}, `참가자 ${heads(ev)}명`), el('ul', { class: 'mini' }, ev.people.map((p) => el('li', {}, el('span', {}, p.name), el('small', {}, [showMate(p), p.note].filter(Boolean).join(', ')))))) : '', ev.rooms.length ? el('div', {}, el('h3', {}, `숙소 ${ev.rooms.length}실`), el('ul', { class: 'mini' }, ev.rooms.map((r) => el('li', {}, el('span', {}, r.name), el('small', {}, r.who))))) : '') : '',
       ev.note ? el('p', { class: 'text' }, ev.note) : '',
-      can ? el('div', { class: 'acts' }, btn('금액 적기', () => { go('book'); const s_ = $('[name=event]', quick.form); s_.value = ev.id; s_.dispatchEvent(new Event('change')); quick.f.title.focus(); }, { class: 'more main' }), btn(TRIP ? '참가자와 정보 고치기' : '정보 고치기', () => eventForm(ev))) : ''));
+      el('div', { class: 'acts' }, can && !trip ? btn('금액 적기', () => { go('book'); const s_ = $('[name=event]', quick.form); s_.value = ev.id; s_.dispatchEvent(new Event('change')); quick.f.title.focus(); }, { class: 'more main' }) : '', can ? btn(trip ? '날짜, 환율, 참가자 고치기' : '정보 고치기', () => eventForm(ev)) : '', trip ? btn('정산 글 복사', () => copyTrip(ev)) : '')));
 }
-function eventForm(ev) {
-  const now = ev || { rates: [], people: d.members.filter((m) => isOn(d, m, monthNow())).map((m) => ({ name: m.name, self: true })), rooms: [] }, note = el('textarea', { name: 'note', rows: 3, maxlength: 2000 });
+function copyTrip(ev) {
+  const s = eventSum(d, ev), kinds = byKind(s.all.filter((e) => e.type === 'out' && !e.plan).map((e) => ({ ...e, kind: e.sub || '기타' })));
+  copy([`[${NAME}] ${ev.name}`, [full(ev.start), ev.end && ev.end !== ev.start && full(ev.end)].filter(Boolean).join(' ~ '), `쓴 돈: ${w(s.spent)}`, ...kinds.map(([k, v]) => `- ${k}: ${w(v)}`), s.plan && `낼 돈: ${w(s.plan)}`, s.income && `참가비 수입: ${w(s.income)}`, s.people && `1인 비용(${s.people}명): ${w(s.each)}`, ev.rates.length && `환율: ${ev.rates.map(rateText).join(', ')}`].filter(Boolean).join('\n'));
+}
+function eventForm(ev, trip = isTrip(ev)) {
+  const now = ev || { rates: [], people: trip ? d.members.filter((m) => isOn(d, m, monthNow())).map((m) => ({ name: m.name, self: true })) : [], rooms: [] }, note = el('textarea', { name: 'note', rows: 3, maxlength: 2000 }), one = trip ? '여행' : '모임';
   note.value = now.note || '';
   const rates = table([['code', '돈 종류', 'pick', CUR], ['rate', '1단위가 몇 원', 'text', '예: 1468.36']], now.rates, () => ({ code: 'USD', rate: '' }));
   const people = table([['name', '이름', 'text'], ['self', '본인', 'check'], ['mate', '동반', 'check'], ['kids', '자녀', 'text', '0'], ['note', '비고', 'text']], now.people, () => ({ name: '', self: true })), rooms = table([['name', '방', 'text'], ['who', '묵는 사람', 'text']], now.rooms, () => ({ name: '', who: '' }));
+  const name = text('name', now.name, { required: true, placeholder: trip ? '예: 2026 태국 여행 경비' : '예: 서울 뮤지컬 번개' }), start = dayInput('start', now.start, '시작하는 날'), end = dayInput('end', now.end, '마지막 날');
+  const place = pick('place', [['', '고르기'], ...PLACES.map(([p]) => [p, p])], now.place), rateSay = el('p', { class: 'soft', role: 'status' }, now.rates.length ? [...new Set(now.rates.map(rateFrom))].join(', ') : '해외여행이면 나라와 날짜를 고르세요. 환율을 저절로 받아 옵니다.');
+  let named = Boolean(now.name), loading = 0;
+  // 적힌 숫자를 바꾸지 않은 줄만 자동 환율로 봅니다.
+  const readRates = () => rates.read().filter((r) => r.rate !== '').map((r) => ({ code: r.code, rate: readMoneyFine(r.rate), ...(r.auto && r.was === `${r.code}/${r.rate}` && { auto: r.auto }) }));
+  const mark = (list) => list.map((r) => ({ ...r, was: `${r.code}/${r.rate}` }));
+  rates.set(mark(now.rates));
+  const dayOf = (box) => { const s = toDay($('input', box).value); return s && s.length === 10 ? s : ''; };
+  async function load(force) {
+    const local = PLACES.find(([p]) => p === place.value)?.[1], from = dayOf(start), turn = ++loading, old = rates.read();
+    if (!force && old.some((r) => r.rate !== '' && !(r.auto && r.was === `${r.code}/${r.rate}`))) { loading = 0; return; } // 직접 적은 환율은 덮어쓰지 않습니다
+    const codes = [...new Set([...(local ? ['USD', local] : []), ...old.map((r) => r.code).filter((c) => force || d.entries.some((e) => ev && e.event === ev.id && e.cur === c))])];
+    if (!codes.length) { rates.set([]); loading = 0; rateSay.textContent = place.value ? '국내 여행은 원으로만 적습니다.' : ''; return; }
+    if (!from) { loading = 0; rateSay.textContent = '시작하는 날을 적으면 환율을 받아 옵니다.'; return; }
+    rateSay.textContent = '환율을 받고 있습니다…';
+    try {
+      const list = await average(codes, from, dayOf(end) || from, dayNow());
+      if (turn !== loading) return;
+      rates.set(mark(list));
+      rateSay.textContent = `${rateFrom(list[0])}입니다.${list[0].auto.early ? ' 여행이 시작되면 여행일 평균으로 저절로 바뀝니다.' : ''}`;
+    } catch (err) { if (turn === loading) rateSay.textContent = err.message; }
+    if (turn === loading) loading = 0;
+  }
+  const rename = () => { if (!named && place.value) name.value = `${(dayOf(start) || dayNow()).slice(0, 4)} ${place.value.replace(/\(.*/, '')} 여행 경비`; };
+  name.addEventListener('input', () => { named = Boolean(name.value); });
+  if (trip) {
+    place.addEventListener('change', () => { rename(); load(); });
+    for (const box of [start, end]) box.addEventListener('change', () => { rename(); load(); });
+  }
   const drop = ev && ['삭제', () => {
     if (!confirm(`'${ev.name}' 정산을 삭제할까요? 적은 금액은 장부에 그대로 남습니다.`)) return false;
     if (d.entries.some((e) => e.event === ev.id && e.cur)) { toast('외화로 적은 금액이 있어 삭제할 수 없습니다. 먼저 원으로 바꿔 주세요.'); return false; }
     act(`${ev.name} 정산 삭제`, (x) => { x.events = x.events.filter((y) => y.id !== ev.id); x.entries.forEach((e) => { if (e.event === ev.id) delete e.event; }); });
   }];
-  ask(ev ? `${ONE} 정산 고치기` : `${ONE} 추가`, [field(`${ONE} 이름`, text('name', now.name, { required: true, placeholder: TRIP ? '예: 오키나와 겨울 여행' : '예: 서울 뮤지컬 번개' })), field('시작하는 날', dayInput('start', now.start, '시작하는 날')), field('마지막 날', dayInput('end', now.end, '마지막 날'), '하루면 비워 두세요.'),
-    TRIP ? [el('h3', {}, '환율'), rates.node, el('h3', {}, '참가자'), people.node, el('h3', {}, '숙소'), rooms.node] : field('참석 인원', text('count', now.count || '', { inputmode: 'numeric' }), '적으면 1인 비용이 나옵니다.'), field('메모', note)], (f) => {
+  const place_ = trip ? field('여행지', place) : '', name_ = field(`${one} 이름`, name), days = [field('시작하는 날', start), field('마지막 날', end, '하루면 비워 두세요.')];
+  ask(ev ? `${one} 고치기` : `${one} 추가`, [place_, days, name_,
+    trip ? [el('h3', {}, '환율'), rateSay, rates.node, el('button', { type: 'button', onclick: () => load(true) }, '여행일 평균 환율 다시 받기'), el('h3', {}, '참가자'), people.node, el('h3', {}, '숙소'), rooms.node] : field('참석 인원', text('count', now.count || '', { inputmode: 'numeric' }), '적으면 1인 비용이 나옵니다.'),
+    ev && !TRIP ? check('trip', '여행 탭에서 관리하기 (환율, 참가자, 숙소)', trip) : '', field('메모', note)], (f) => {
+    if (loading) throw new Error('환율을 받고 있습니다. 잠시 뒤에 다시 저장해 주세요.');
     const next = { ...now, id: ev?.id || newId(), name: f.name.value.trim(), start: readDay(f.start.value, '시작하는 날', true), end: readDay(f.end.value, '마지막 날'), note: note.value.trim() };
     if (next.end && next.end < next.start) throw new Error('마지막 날이 시작하는 날보다 빠릅니다.');
-    if (TRIP) {
-      next.rates = rates.read().filter((r) => r.rate !== '').map((r) => ({ code: r.code, rate: readMoneyFine(r.rate) }));
+    if (trip) {
+      next.place = place.value;
+      next.rates = readRates();
+      if (new Set(next.rates.map((r) => r.code)).size < next.rates.length) throw new Error('같은 돈의 환율이 두 번 있습니다. 한 줄을 빼 주세요.');
       const used = d.entries.find((e) => e.event === next.id && e.cur && !next.rates.some((r) => r.code === e.cur));
-      if (used) throw new Error(`${curName(used.cur)}로 적은 금액이 있어 환율을 뺄 수 없습니다.`);
+      if (used) throw new Error(`${curName(used.cur)}(으)로 적은 금액이 있어 환율을 뺄 수 없습니다.`);
+      if (PLACES.find(([p]) => p === place.value)?.[1] && !next.rates.length) throw new Error('환율이 비어 있습니다. 다시 받거나 직접 적어 주세요.');
       next.people = people.read().filter((p) => p.name).map((p) => ({ ...p, kids: +p.kids || 0 }));
       next.rooms = rooms.read().filter((r) => r.name || r.who);
-    } else { next.people = []; const c = f.count.value.trim(); if (c && !/^\d{1,3}$/.test(c)) throw new Error('참석 인원은 숫자로 적어 주세요.'); next.count = +c || 0; }
+      if (next.people.length) delete next.count;
+    } else { const c = f.count.value.trim(); if (c && !/^\d{1,3}$/.test(c)) throw new Error('참석 인원은 숫자로 적어 주세요.'); next.count = +c || 0; }
+    if (!TRIP) next.trip = ev ? f.trip.checked : trip;
     act(`${next.name} 정산`, (x) => { if (x.events.some((y) => y.id === next.id)) x.events = x.events.map((y) => (y.id === next.id ? next : y)); else x.events.push(next); });
+    if (!TRIP && next.trip !== trip) go(next.trip ? 'trips' : 'events');
+    if (!ev) for (const x of document.querySelectorAll('main details.post')) if ($('summary > b', x).textContent === next.name) x.open = true; // 바로 적을 수 있게 펼칩니다
   }, drop);
+}
+// 여행이 시작됐거나 날이 지났으면 평균 환율을 다시 냅니다. 직접 적은 환율은 그대로 둡니다.
+let checkedRates = false;
+async function freshRates() {
+  if (checkedRates || !can) return;
+  checkedRates = true;
+  for (const ev of d.events.filter((v) => isTrip(v) && stale(v, dayNow()))) {
+    try {
+      const list = await average(ev.rates.filter((r) => r.auto).map((r) => r.code), ev.start, ev.end || ev.start, dayNow());
+      if (!list.some((r) => { const o = ev.rates.find((x) => x.code === r.code); return o.rate !== r.rate || o.auto.to !== r.auto.to || o.auto.early !== r.auto.early; })) continue;
+      act(`${ev.name} 환율`, (x) => { const v = x.events.find((y) => y.id === ev.id); if (v) v.rates = v.rates.map((r) => (r.auto ? list.find((y) => y.code === r.code) || r : r)); });
+      toast(`'${ev.name}' 환율을 여행일 평균으로 맞췄습니다.`);
+    } catch { /* 받지 못하면 전에 받은 환율을 그대로 씁니다 */ }
+  }
 }
 const readMoneyFine = (v) => { const x = calc(v); if (!(x > 0)) throw new Error('환율은 숫자로 적어 주세요. 예: 1468.36'); return x; };
 
@@ -362,7 +463,7 @@ function ruleForm() {
 }
 
 // ---------- 그리기 ----------
-const make = { home, dues, book, events, info };
+const make = { home, dues, book, trips, events, info };
 function go(t) { tab = t; paint(); scrollTo(0, 0); }
 function paint() {
   const spot = $('.sheet')?.scrollLeft || 0, opened = new Set([...document.querySelectorAll('main details[open] > summary > b')].map((b) => b.textContent)), was = $('main').dataset.tab === tab;
@@ -370,7 +471,7 @@ function paint() {
   $('#menu').replaceChildren(...TABS.map(([t, label]) => el('button', { type: 'button', 'aria-current': t === tab && 'page', onclick: () => go(t) }, label)));
   $('main').replaceChildren(hero(), el('section', { class: `part fee-${tab}` }, el('div', { class: 'wrap' }, make[tab]())));
   $('main').dataset.tab = tab;
-  if (was && tab === 'events') document.querySelectorAll('main details.post').forEach((x) => { x.open = opened.has($('summary > b', x).textContent); });
+  if (was && (tab === 'events' || tab === 'trips') && opened.size) document.querySelectorAll('main details.post').forEach((x) => { x.open = opened.has($('summary > b', x).textContent); });
   const s = $('.sheet');
   if (s) s.scrollLeft = was ? spot : year === new Date().getFullYear() && s.scrollWidth > s.clientWidth ? Math.max(0, ($('.now', s)?.offsetLeft || 0) - 180) : 0;
 }
@@ -380,4 +481,5 @@ enterFee((fee, tools) => {
   io = tools;
   d = clean(fee.data);
   paint();
+  freshRates();
 });
