@@ -1,0 +1,383 @@
+// 회비 화면. 고사모와 사랑나라가 함께 쓰고, 모임에 따라 정산 방식이 다릅니다.
+import { $, dialog, el, toast } from './common.js?v=5';
+import { enterFee } from './member.js?v=5';
+import { dayText, toDay } from './model.js?v=5';
+import { KINDS, addMonth, balance, balanceAt, byKind, calc, clean, dayNow, duesIn, eventSum, feeAt, guessKind, heads, isOn, ledger, monthNow, newId, owed, paidIn, setDue, won, years } from './fee-model.js?v=5';
+
+const GROUP = document.documentElement.dataset.group, TRIP = GROUP === 'sarang'; // 사랑나라: 외화, 참가자, 숙소까지 정산
+const NAME = document.title.replace(' 회비', ''), EVENT = TRIP ? '여행 정산' : '모임 정산', ONE = TRIP ? '여행' : '모임';
+const CUR = [['USD', '달러'], ['VND', '베트남 동'], ['JPY', '일본 엔'], ['CNY', '중국 위안'], ['EUR', '유로'], ['THB', '태국 바트'], ['TWD', '대만 달러'], ['PHP', '필리핀 페소']];
+const curName = (c) => CUR.find(([k]) => k === c)?.[1] || c;
+const n = (v) => Math.round(v).toLocaleString('ko-KR'), w = (v) => `${n(v)}원`, man = (v) => String(Math.round(v / 100) / 100);
+const day = (s) => { const [y, m, d] = String(s || '').split('-').map(Number); return d ? `${m}. ${d}.` : m ? `${m}월` : y ? `${y}년` : ''; };
+const full = (s) => dayText(s).replace(/\(.\)$/, '');
+const btn = (label, onclick, props = {}) => el('button', { type: 'button', class: 'more', onclick, ...props }, label);
+
+let d = null, io, at = 0, can = false, me = { name: '' }, tab = 'home', year = new Date().getFullYear();
+const TABS = [['home', '총괄'], ['dues', '회비'], ['book', '수입·지출'], ['events', EVENT], ['info', '회비 안내']];
+
+// ---------- 저장 ----------
+// 고치면 화면은 바로 바뀌고, 잠시 모았다가 한 번에 저장합니다. 다른 사람이 먼저 고쳤으면 새 자료에 다시 적용합니다.
+const queue = [], status = el('p', { class: 'save', role: 'status' });
+let timer = 0, sending = false, what = '';
+function act(message, fn) {
+  fn(d);
+  queue.push(fn);
+  what = message;
+  paint();
+  say('저장하는 중…');
+  clearTimeout(timer);
+  timer = setTimeout(flush, 1200);
+}
+function say(text, retry) { status.replaceChildren(text, retry ? btn('다시 저장', () => { say('저장하는 중…'); flush(); }) : ''); status.classList.toggle('bad', Boolean(retry)); }
+async function flush() {
+  if (sending || !queue.length) return;
+  sending = true;
+  let again = false;
+  try {
+    for (let turn = 0; queue.length && turn < 4; turn++) {
+      const count = queue.length;
+      try {
+        ({ at } = await io.save({ data: d, base: at, what }));
+        queue.splice(0, count);
+      } catch (e) {
+        if (e.status === 401) { await io.login(); continue; }
+        if (e.status !== 409 && e.status !== 0) throw e;
+        const fresh = await io.read(); // 결과를 모를 때도 새로 받아 견준 뒤 다시 적용합니다
+        d = clean(fresh.data);
+        at = fresh.at;
+        queue.forEach((fn) => fn(d));
+        paint();
+      }
+    }
+    io.keep({ data: d, at, can, me });
+    again = queue.length > 0;
+    say(again ? '저장하는 중…' : '저장했습니다.');
+  } catch (e) { say(e.message, true); }
+  sending = false;
+  if (again) timer = setTimeout(flush, 300);
+}
+addEventListener('beforeunload', (e) => { if (queue.length) e.preventDefault(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && queue.length) { clearTimeout(timer); flush(); } });
+
+// ---------- 입력 창 ----------
+const field = (label, input, hint) => el('label', { class: 'm-field' }, el('span', {}, label), input, hint && el('small', {}, hint));
+const text = (name, value, props = {}) => { const i = el('input', { name, maxlength: 200, autocomplete: 'off', ...props }); i.value = value ?? ''; return i; };
+const pick = (name, list, value, props = {}) => { const s = el('select', { name, ...props }, list.map(([v, t]) => el('option', { value: v }, t))); s.value = value ?? ''; if (s.selectedIndex < 0) s.selectedIndex = 0; return s; };
+const check = (name, label, on) => el('label', { class: 'm-check' }, el('input', { type: 'checkbox', name, checked: Boolean(on) }), el('span', {}, label));
+function dayInput(name, value, label) {
+  const i = text(name, full(value), { placeholder: '2026. 10. 9.' }), cal = el('input', { type: 'date', tabindex: -1, 'aria-label': `${label} 달력에서 고르기`, onchange: () => { if (cal.value) { i.value = full(cal.value); i.dispatchEvent(new Event('input', { bubbles: true })); } } });
+  if (/^\d{4}-\d\d-\d\d$/.test(value || '')) cal.value = value;
+  return el('div', { class: 'day' }, i, cal);
+}
+function readDay(v, label, need) {
+  if (!v.trim()) { if (need) throw new Error(`${label}: 날짜를 적어 주세요.`); return ''; }
+  const s = toDay(v);
+  if (!s || s.length < 7) throw new Error(`${label}: 2026. 10. 9. 또는 2026. 10.처럼 적어 주세요.`);
+  return s;
+}
+function readMoney(v, label, zero) {
+  const x = calc(v);
+  if (Number.isNaN(x) || (!zero && !x)) throw new Error(`${label}: 숫자로 적어 주세요. 42000*8 같은 계산도 됩니다.`);
+  return Math.round(x * 100) / 100;
+}
+function ask(title, content, save, extra) {
+  const error = el('p', { class: 'm-error', role: 'alert', hidden: true });
+  let dirty = false;
+  const form = el('form', { oninput: () => { dirty = true; }, onsubmit: (e) => {
+    e.preventDefault();
+    error.hidden = true;
+    try { save(form.elements); box.close(); } catch (err) { error.textContent = err.message; error.hidden = false; error.scrollIntoView({ block: 'nearest' }); }
+  } }, content, error, el('div', { class: 'm-actions' }, extra && el('button', { type: 'button', class: 'bad', onclick: () => { if (extra[1]() !== false) box.close(); } }, extra[0]), el('button', { type: 'button', onclick: () => leave() }, '취소'), el('button', { class: 'm-main' }, '저장')));
+  const box = dialog(title, form), leave = () => { if (!dirty || confirm('저장하지 않은 내용이 사라집니다. 닫을까요?')) box.close(); };
+  box.classList.add('big');
+  box.addEventListener('cancel', (e) => { e.preventDefault(); leave(); });
+  return box;
+}
+// 줄을 더하고 빼는 표. cols: [이름, 제목, 종류, 너비]
+function table(cols, list, empty) {
+  const body = el('tbody'), rows = [];
+  const add = (x) => {
+    const cells = cols.map(([k, label, type, more]) => { const i = type === 'check' ? el('input', { type: 'checkbox', 'aria-label': label, checked: Boolean(x[k]) }) : type === 'pick' ? pick('', more, x[k], { 'aria-label': label }) : text('', x[k], { 'aria-label': label, placeholder: more || null }); return i; });
+    const row = { x, cells, tr: el('tr', {}, cells.map((c) => el('td', {}, c)), el('td', {}, el('button', { type: 'button', 'aria-label': '줄 빼기', onclick: () => { rows.splice(rows.indexOf(row), 1); row.tr.remove(); body.dispatchEvent(new Event('input', { bubbles: true })); } }, '빼기'))) };
+    rows.push(row);
+    body.append(row.tr);
+  };
+  list.forEach(add);
+  return {
+    node: el('div', { class: 'rows' }, el('div', { class: 'scroll' }, el('table', {}, el('thead', {}, el('tr', {}, cols.map((c) => el('th', {}, c[1])), el('th', {}, ''))), body)), el('button', { type: 'button', onclick: () => { add(empty()); $('input', rows.at(-1).tr).focus(); } }, '줄 추가')),
+    read: () => rows.map(({ x, cells }) => ({ ...x, ...Object.fromEntries(cols.map(([k, , type], i) => [k, type === 'check' ? cells[i].checked : cells[i].value.trim()])) })),
+  };
+}
+
+// ---------- 총괄 ----------
+function hero() {
+  const now = balance(d), late = new Date();
+  return el('section', { class: 'cover fee-top' }, el('div', { class: 'wrap' },
+    el('div', {}, el('h1', {}, `${NAME} 회비`), el('p', {}, `${late.getFullYear()}. ${late.getMonth() + 1}. ${late.getDate()}. 장부 잔액`), el('p', { class: 'money' }, w(now))),
+    el('div', { class: 'pick' }, el('label', {}, el('span', {}, '보는 해'), pick('year', years(d).map((y) => [y, `${y}년`]), year, { onchange: (e) => { year = +e.target.value; paint(); } })), can ? status : '')));
+}
+const lastMonth = () => addMonth(monthNow(), -1);
+const lateList = () => d.members.filter((m) => isOn(d, m, monthNow()) || owed(d, m, lastMonth()) > 0).map((m) => [m, owed(d, m, lastMonth())]);
+const same = (a, b) => a.replace(/\s|\(.*?\)/g, '') === b.replace(/\s|\(.*?\)/g, '');
+const mine = () => (me.id ? d.members.find((m) => same(m.name, me.name)) : null);
+function dueWord(v) { return v > 0 ? `${w(v)} 밀림` : v < 0 ? `${w(-v)} 미리 냄` : '밀린 회비 없음'; }
+function home() {
+  const b = ledger(d, year), my = mine(), late = lateList().filter(([, v]) => v > 0), now = year === new Date().getFullYear();
+  const out = [el('div', { class: 'head' }, el('h2', {}, `${year}년 총괄`), el('div', { class: 'acts' }, btn('결산 글 복사', copyText), btn('인쇄', () => print()))),
+    el('dl', { class: 'sums' }, [['지난해에서 이월', b.carry], ['수입', b.income, '+'], ['지출', b.spent, '−'], [now ? '지금 잔액' : '남은 돈', b.left, '=']].map(([k, v, sign]) => el('div', { 'data-sign': sign }, el('dt', {}, k), el('dd', {}, w(v)))))];
+  const cards = [];
+  if (my) cards.push(el('div', { class: 'card' }, el('h3', {}, '내 회비'), el('p', { class: 'big-n' }, w(Array.from({ length: 12 }, (_, i) => paidIn(d, my.id, `${year}-${String(i + 1).padStart(2, '0')}`)).reduce((x, y) => x + y, 0))), el('p', {}, `${year}년에 낸 회비. ${dueWord(owed(d, my, lastMonth()))}.`)));
+  if (d.bank || can) {
+    const gap = d.bank ? d.bank.amount - balanceAt(d, d.bank.date) : 0;
+    cards.push(el('div', { class: 'card' }, el('h3', {}, '통장과 맞춰 보기'), d.bank ? [el('p', { class: 'big-n' }, w(d.bank.amount)), el('p', {}, `${full(d.bank.date)} 통장 잔액. `, gap ? el('b', { class: 'warn-t' }, `그날 장부보다 ${w(Math.abs(gap))} ${gap > 0 ? '많습니다' : '적습니다'}.`) : '그날 장부와 같습니다.')] : el('p', {}, '통장 잔액을 적으면 장부와 맞는지 알려 드립니다.'), can ? btn('통장 잔액 적기', bankForm) : ''));
+  }
+  if (b.plans.length) {
+    const sum = b.plans.reduce((x, p) => x + (p.type === 'in' ? -p.won : p.won), 0), rest = balance(d) - sum;
+    cards.push(el('div', { class: 'card' }, el('h3', {}, '앞으로 나갈 돈'), el('p', { class: 'big-n' }, w(sum)), el('ul', { class: 'mini' }, b.plans.map((p) => planRow(p))), el('p', {}, rest >= 0 ? `모두 내고 나면 ${w(rest)}이 남습니다.` : el('b', { class: 'warn-t' }, `지금 잔액으로는 ${w(-rest)}이 모자랍니다.`))));
+  }
+  cards.push(el('div', { class: 'card' }, el('h3', {}, '밀린 회비'), late.length ? el('ul', { class: 'mini' }, late.map(([m, v]) => el('li', {}, el('span', {}, m.name), el('b', {}, w(v))))) : el('p', {}, '밀린 회비가 없습니다.'), el('p', { class: 'soft' }, `${+lastMonth().slice(5)}월까지 낼 회비 기준입니다.`)));
+  out.push(el('div', { class: 'cards' }, cards), el('div', { class: 'two' }, bars('수입', b.in), bars('지출', b.out)));
+  return out;
+}
+function planRow(p) {
+  const over = p.date < dayNow();
+  return el('li', {}, el('span', {}, `${full(p.date)} ${p.title}`, over ? el('em', {}, ' 예정일이 지났습니다') : ''), el('b', {}, w(p.won)), can ? btn(p.type === 'in' ? '받았음' : '냈음', () => { if (confirm(`'${p.title}' ${w(p.won)}을 장부에 넣을까요?`)) act(`${p.title} 처리`, (x) => { const e = x.entries.find((y) => y.id === p.id); if (e) e.plan = false; }); }) : '');
+}
+function bars(title, list) {
+  const kinds = byKind(list), top = Math.max(1, ...kinds.map(([, v]) => v));
+  return el('div', {}, el('h3', {}, `${title} 분류`), kinds.length ? el('ul', { class: 'bars' }, kinds.map(([k, v]) => { const bar = el('i'); bar.style.width = `${Math.max(1, v / top * 100)}%`; return el('li', {}, el('span', {}, k), el('b', {}, w(v)), bar); })) : el('p', { class: 'soft' }, '아직 없습니다.'));
+}
+async function copyText() {
+  const b = ledger(d, year), t = new Date(), kinds = (l) => byKind(l).map(([k, v]) => `- ${k}: ${w(v)}`).join('\n');
+  const s = `[${NAME}] ${year}년 회비 ${year < t.getFullYear() ? '결산' : `현황(${t.getMonth() + 1}. ${t.getDate()}. 현재)`}\n이월: ${w(b.carry)}\n수입: ${w(b.income)}\n${kinds(b.in)}\n지출: ${w(b.spent)}\n${kinds(b.out)}\n잔액: ${w(b.left)}`;
+  try { await navigator.clipboard.writeText(s); toast('복사했습니다. 밴드나 카카오톡에 붙여 넣으세요.'); } catch { prompt('아래 글을 복사해 주세요.', s); }
+}
+function bankForm() {
+  ask('통장 잔액 적기', [field('날짜', dayInput('date', dayNow(), '날짜')), field('통장 잔액', text('amount', '', { inputmode: 'numeric', required: true }), '은행 앱에 보이는 금액을 그대로 적으세요.')], (f) => {
+    const bank = { date: readDay(f.date.value, '날짜', true), amount: readMoney(f.amount.value, '통장 잔액', true) };
+    act('통장 잔액', (x) => { x.bank = bank; });
+  });
+}
+
+// ---------- 회비 ----------
+function dues() {
+  const months = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`), now = monthNow();
+  const list = d.members.filter((m) => months.some((t) => isOn(d, m, t) || paidIn(d, m.id, t))), total = months.reduce((s, t) => s + duesIn(d, t), 0);
+  const cell = (m, t) => {
+    const v = paidIn(d, m.id, t), on = isOn(d, m, t), name = `${m.name} ${+t.slice(5)}월`;
+    if (!can) return el('td', { class: v ? 'paid' : '' }, v ? man(v) : '');
+    return el('td', { class: v ? 'paid' : '' }, el('button', { type: 'button', 'data-cell': `${m.id}/${t}`, 'aria-label': `${name} ${v ? w(v) : '안 냄'}`, disabled: !on && !v, onclick: () => (v ? dueForm(m, t) : put(m, t, feeAt(d, t))) }, v ? man(v) : on && t < now ? '·' : ''));
+  };
+  return [el('div', { class: 'head' }, el('h2', {}, `${year}년 회비 납부`), can ? el('div', { class: 'acts' }, btn('한꺼번에 넣기', bulk, { class: 'more main' })) : ''),
+    el('p', { class: 'soft' }, `한 달 회비는 ${w(feeAt(d, now))}입니다. 표의 숫자는 만 원 단위이고, 돈을 낸 달에 적습니다.${can ? ' 빈칸을 누르면 한 달 치가 들어가고, 적힌 칸을 누르면 금액을 고칩니다.' : ''}`),
+    el('div', { class: 'scroll sheet' }, el('table', { class: 'grid-t' }, el('thead', {}, el('tr', {}, el('th', { scope: 'col' }, '회원'), months.map((t) => el('th', { scope: 'col', class: t === now ? 'now' : '' }, `${+t.slice(5)}월`)), el('th', { scope: 'col' }, '계'), el('th', { scope: 'col' }, '밀린 회비'))),
+      el('tbody', {}, list.map((m) => { const o = owed(d, m, lastMonth()), mineRow = mine() === m; return el('tr', { class: mineRow ? 'mine' : '' }, el('th', { scope: 'row' }, m.name), months.map((t) => cell(m, t)), el('td', {}, man(months.reduce((s, t) => s + paidIn(d, m.id, t), 0))), el('td', { class: o > 0 ? 'late' : 'soft' }, o > 0 ? man(o) : o < 0 ? `+${man(-o)}` : '없음')); })),
+      el('tfoot', {}, el('tr', {}, el('th', { scope: 'row' }, '계'), months.map((t) => el('td', {}, duesIn(d, t) ? man(duesIn(d, t)) : '')), el('td', {}, man(total)), el('td'))))),
+    el('p', { class: 'soft' }, `밀린 회비는 ${d.start.replace('-', '년 ').replace(/ 0?/, ' ')}월부터 지난달까지 낼 돈에서 낸 돈을 모두 뺀 것입니다. +는 미리 낸 돈입니다.`)];
+}
+const put = (m, t, amount) => { act(`${m.name} ${+t.slice(5)}월 회비`, (x) => setDue(x, m.id, t, amount)); $(`[data-cell="${m.id}/${t}"]`)?.focus({ preventScroll: true }); };
+function dueForm(m, t) {
+  ask(`${m.name}, ${+t.slice(0, 4)}년 ${+t.slice(5)}월에 낸 회비`, field('금액', text('amount', n(paidIn(d, m.id, t)), { inputmode: 'numeric', required: true }), '여러 달 치를 한 번에 냈으면 합친 금액을 적으세요. 예: 50000*3'), (f) => put(m, t, readMoney(f.amount.value, '금액', true)), ['지우기', () => put(m, t, 0)]);
+}
+function bulk() {
+  const now = monthNow(), list = Array.from({ length: 26 }, (_, i) => addMonth(now, 1 - i)).filter((t) => t >= d.start), box = el('div', { class: 'people' }), sum = el('p', { class: 'big-n' });
+  const month = pick('month', list.map((t) => [t, `${+t.slice(0, 4)}년 ${+t.slice(5)}월`]), now), amount = text('amount', '', { inputmode: 'numeric', required: true });
+  const count = () => { const k = box.querySelectorAll('input:checked').length, v = calc(amount.value) || 0; sum.textContent = `${k}명, 모두 ${w(k * v)}`; };
+  // 그달까지 낼 돈이 남은 회원만 미리 골라 둡니다.
+  const fill = () => {
+    const t = month.value;
+    amount.value = n(feeAt(d, t));
+    box.replaceChildren(...d.members.filter((m) => isOn(d, m, t)).map((m) => { const v = paidIn(d, m.id, t); return el('label', { class: 'm-check' }, el('input', { type: 'checkbox', value: m.id, checked: !v && owed(d, m, t) > 0 }), el('span', {}, m.name, v ? el('small', {}, `이미 ${w(v)} 적음`) : owed(d, m, t) <= 0 ? el('small', {}, '미리 냄') : '')); }));
+    count();
+  };
+  month.addEventListener('change', fill);
+  fill();
+  const w_ = ask('회비 한꺼번에 넣기', [field('돈을 낸 달', month), field('한 사람 금액', amount), box, sum], () => {
+    const t = month.value, v = readMoney(amount.value, '금액'), ids = [...box.querySelectorAll('input:checked')].map((i) => i.value), next = ids.map((id) => [id, paidIn(d, id, t) + v]);
+    if (!ids.length) throw new Error('회원을 골라 주세요.');
+    year = +t.slice(0, 4);
+    act(`${+t.slice(5)}월 회비 ${ids.length}명`, (x) => next.forEach(([id, a]) => setDue(x, id, t, a)));
+  });
+  w_.addEventListener('input', count);
+}
+
+// ---------- 수입과 지출 ----------
+const eventsNew = () => [...d.events].sort((a, b) => (b.start || '').localeCompare(a.start || ''));
+function entryFields(e) {
+  const box = el('div', { class: 'entry' }), type = el('div', { class: 'chips', role: 'group', 'aria-label': '수입과 지출' }), preview = el('small', { 'aria-live': 'polite' });
+  let kindSet = Boolean(e.id), now = e.type;
+  const kind = el('select', { name: 'kind', onchange: () => { kindSet = true; } }), title = text('title', e.title, { required: true, placeholder: '예: 송년모임 저녁' }), amount = text('amount', e.amount ? String(e.amount) : '', { required: true, inputmode: 'text', placeholder: '42000*8도 됩니다' });
+  const event = pick('event', [['', '없음'], ...eventsNew().map((v) => [v.id, v.name])], e.event), cur = el('select', { name: 'cur' }), curBox = el('label', { class: 'm-field' }, el('span', {}, '돈 종류'), cur);
+  const guess = () => (TRIP && event.value && now === 'out' ? '여행과 번개' : guessKind(now, title.value));
+  const kinds = () => { const old = kind.value; kind.replaceChildren(...KINDS[now].map((k) => el('option', { value: k }, k))); kind.value = kindSet && KINDS[now].includes(old || e.kind) ? old || e.kind : guess(); };
+  const money = () => { const rates = d.events.find((v) => v.id === event.value)?.rates || [], old = cur.value || e.cur || ''; curBox.hidden = !rates.length; cur.replaceChildren(el('option', { value: '' }, '원'), ...rates.map((r) => el('option', { value: r.code }, `${curName(r.code)} (1 = ${r.rate}원)`))); cur.value = old; if (cur.selectedIndex < 0) cur.value = ''; };
+  const show = () => { const v = calc(amount.value), rate = d.events.find((x) => x.id === event.value)?.rates.find((r) => r.code === cur.value)?.rate; preview.textContent = Number.isNaN(v) ? '' : cur.value ? `${n(v)} ${curName(cur.value)} = ${w(v * rate)}` : w(v); };
+  const flip = (t) => { now = t; type.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.t === t))); kindSet = false; kinds(); };
+  type.append(...[['out', '지출'], ['in', '수입']].map(([t, label]) => el('button', { type: 'button', 'data-t': t, onclick: () => flip(t) }, label)));
+  title.addEventListener('input', () => { if (!kindSet) kinds(); });
+  event.addEventListener('change', () => { money(); show(); if (!kindSet) kinds(); });
+  box.addEventListener('input', show);
+  cur.addEventListener('change', show);
+  const set = kindSet;
+  flip(e.type);
+  if (set) { kindSet = true; kind.value = KINDS[now].includes(e.kind) ? e.kind : guessKind(now, e.title); }
+  money();
+  show();
+  box.append(type, field('날짜', dayInput('date', e.date, '날짜')), el('label', { class: 'm-field wide-f' }, el('span', {}, '내역'), title), el('label', { class: 'm-field' }, el('span', {}, '금액'), amount, preview), field('분류', kind), field(EVENT, event), curBox, check('plan', '아직 내지 않은 예정 금액', e.plan));
+  return { box, title, amount, reset: () => { title.value = amount.value = ''; kindSet = false; kinds(); show(); $('[name=plan]', box).checked = false; title.focus(); }, refresh: () => { const v = event.value; event.replaceChildren(el('option', { value: '' }, '없음'), ...eventsNew().map((x) => el('option', { value: x.id }, x.name))); event.value = v; if (event.selectedIndex < 0) event.value = ''; money(); }, read: (f) => {
+    const amountV = readMoney(f.amount.value, '금액'), out = { id: e.id || newId(), type: now, date: readDay(f.date.value, '날짜', true), title: f.title.value.trim(), kind: kind.value, amount: amountV };
+    if (!out.title) throw new Error('내역을 적어 주세요.');
+    if (event.value) out.event = event.value;
+    if (cur.value && !curBox.hidden) out.cur = cur.value;
+    if (f.plan.checked) out.plan = true;
+    return out;
+  } };
+}
+// 위쪽 입력 칸은 한 번만 만들어, 화면을 다시 그려도 날짜와 고른 것이 남습니다.
+let quick = null;
+function quickForm() {
+  if (!quick) {
+    const f = entryFields({ type: 'out', date: dayNow() }), error = el('p', { class: 'm-error', role: 'alert', hidden: true });
+    const form = el('form', { class: 'quick', onsubmit: (ev) => {
+      ev.preventDefault();
+      error.hidden = true;
+      try {
+        const e = f.read(form.elements);
+        if (!e.plan) year = +e.date.slice(0, 4);
+        act(e.title, (x) => { if (!x.entries.some((y) => y.id === e.id)) x.entries.push(e); });
+        f.reset();
+      } catch (err) { error.textContent = err.message; error.hidden = false; }
+    } }, f.box, error, el('button', { class: 'more main' }, '장부에 넣기'));
+    quick = { form, f };
+  }
+  quick.f.refresh();
+  return quick.form;
+}
+function edit(id) {
+  const e = d.entries.find((x) => x.id === id);
+  if (!e) return;
+  const f = entryFields(e), memo = text('memo', e.memo);
+  ask('내역 고치기', [f.box, field('메모', memo)], (els) => { const next = f.read(els); if (memo.value.trim()) next.memo = memo.value.trim(); act(`${next.title} 고침`, (x) => { x.entries = x.entries.map((y) => (y.id === id ? next : y)); }); }, ['삭제', () => {
+    act(`${e.title} 삭제`, (x) => { x.entries = x.entries.filter((y) => y.id !== id); });
+    toast('삭제했습니다.', '되돌리기', () => act(`${e.title} 되돌림`, (x) => { if (!x.entries.some((y) => y.id === id)) x.entries.push(e); }));
+  }]);
+}
+const abroad = (e) => (e.cur ? `${n(e.amount)} ${curName(e.cur)}` : '');
+function line(e) {
+  const in_ = [el('time', {}, day(e.date)), el('span', {}, el('b', {}, e.title, e.count ? ` (${e.count}명)` : ''), el('small', {}, [e.kind, abroad(e), e.memo].filter(Boolean).join(', '))), el('strong', {}, n(e.won))];
+  return el('li', {}, can && !e.dues && !e.first ? el('button', { type: 'button', class: 'line', 'aria-label': `${e.title} 고치기`, onclick: () => edit(e.id) }, in_) : e.dues && can ? el('button', { type: 'button', class: 'line', onclick: () => go('dues') }, in_) : el('div', { class: 'line' }, in_));
+}
+// 같은 여행이나 모임의 지출은 한 줄로 접어 둡니다.
+function lines(list) {
+  const seen = new Set(), out = [];
+  for (const e of list) {
+    if (!e.event) { out.push(line(e)); continue; }
+    if (seen.has(e.event)) continue;
+    seen.add(e.event);
+    const same_ = list.filter((x) => x.event === e.event), ev = d.events.find((x) => x.id === e.event);
+    if (same_.length < 2 || !ev) { out.push(...same_.map(line)); continue; }
+    out.push(el('li', {}, el('details', {}, el('summary', { class: 'line' }, el('time', {}, day(e.date)), el('span', {}, el('b', {}, ev.name), el('small', {}, `${same_.length}건 펼치기`)), el('strong', {}, n(same_.reduce((s, x) => s + x.won, 0)))), el('ul', { class: 'lines' }, same_.map(line)))));
+  }
+  return out;
+}
+function book() {
+  const b = ledger(d, year), side = (title, list, total, first) => el('div', {}, el('div', { class: 'side-h' }, el('h3', {}, title), el('strong', {}, w(total))), el('ul', { class: 'lines' }, first, lines(list)), list.length || first ? '' : el('p', { class: 'soft' }, '아직 없습니다.'));
+  return [can ? [el('h2', {}, '장부에 넣기'), quickForm()] : '', el('div', { class: 'head' }, el('h2', {}, `${year}년 수입과 지출`), el('p', { class: 'left-n' }, `잔액 ${w(b.left)}`)),
+    b.plans.length ? el('div', { class: 'plans' }, el('h3', {}, '예정'), el('ul', { class: 'mini' }, b.plans.map((p) => { const li = planRow(p); if (can) li.append(btn('고치기', () => edit(p.id))); return li; }))) : '',
+    el('div', { class: 'two' }, side('수입', b.in, b.carry + b.income, line({ first: true, date: `${year}-01-01`, title: '지난해에서 이월', kind: '이월', won: b.carry })), side('지출', b.out, b.spent))].flat();
+}
+
+// ---------- 정산 ----------
+function events() {
+  return [el('div', { class: 'head' }, el('h2', {}, EVENT), can ? el('div', { class: 'acts' }, btn(`${ONE} 추가`, () => eventForm(), { class: 'more main' })) : ''),
+    el('p', { class: 'soft' }, `수입·지출에 적을 때 ${ONE} 이름을 고르면 이곳에 모여 1인 비용까지 나옵니다.`),
+    d.events.length ? eventsNew().map(eventCard) : el('p', {}, `아직 ${ONE} 정산이 없습니다.`)].flat();
+}
+function eventCard(ev, i) {
+  const s = eventSum(d, ev), facts = [['쓴 돈', w(s.spent)], s.plan && ['낼 돈', w(s.plan)], s.income && ['참가비 수입', w(s.income)], s.income && ['회비에서 쓴 돈', w(s.fund)], s.people && ['참석', `${s.people}명`], s.people && ['1인 비용', w(s.each)]].filter(Boolean);
+  const showMate = (p) => [p.self && '본인', p.mate && '동반', +p.kids && `자녀 ${p.kids}명`].filter(Boolean).join(', ') || '불참';
+  return el('details', { class: 'post', open: i === 0 }, el('summary', {}, el('b', {}, ev.name), el('time', {}, [full(ev.start), ev.end && ev.end !== ev.start && full(ev.end)].filter(Boolean).join(' ~ '))),
+    el('div', { class: 'ev' }, el('dl', { class: 'facts' }, facts.map(([k, v]) => el('div', {}, el('dt', {}, k), el('dd', {}, v)))),
+      ev.rates.length ? el('p', { class: 'soft' }, `환율: ${ev.rates.map((r) => `1 ${curName(r.code)} = ${r.rate}원`).join(', ')}`) : '',
+      s.all.length ? el('ul', { class: 'lines' }, s.all.map((e) => line({ ...e, kind: [e.plan && '예정', e.type === 'in' && '수입'].filter(Boolean).join(', ') }))) : el('p', { class: 'soft' }, '아직 적은 금액이 없습니다.'),
+      ev.people.length || ev.rooms.length ? el('div', { class: 'two' }, ev.people.length ? el('div', {}, el('h3', {}, `참가자 ${heads(ev)}명`), el('ul', { class: 'mini' }, ev.people.map((p) => el('li', {}, el('span', {}, p.name), el('small', {}, [showMate(p), p.note].filter(Boolean).join(', ')))))) : '', ev.rooms.length ? el('div', {}, el('h3', {}, `숙소 ${ev.rooms.length}실`), el('ul', { class: 'mini' }, ev.rooms.map((r) => el('li', {}, el('span', {}, r.name), el('small', {}, r.who))))) : '') : '',
+      ev.note ? el('p', { class: 'text' }, ev.note) : '',
+      can ? el('div', { class: 'acts' }, btn('금액 적기', () => { go('book'); const s_ = $('[name=event]', quick.form); s_.value = ev.id; s_.dispatchEvent(new Event('change')); quick.f.title.focus(); }, { class: 'more main' }), btn(TRIP ? '참가자와 정보 고치기' : '정보 고치기', () => eventForm(ev))) : ''));
+}
+function eventForm(ev) {
+  const now = ev || { rates: [], people: d.members.filter((m) => isOn(d, m, monthNow())).map((m) => ({ name: m.name, self: true })), rooms: [] }, note = el('textarea', { name: 'note', rows: 3, maxlength: 2000 });
+  note.value = now.note || '';
+  const rates = table([['code', '돈 종류', 'pick', CUR], ['rate', '1단위가 몇 원', 'text', '예: 1468.36']], now.rates, () => ({ code: 'USD', rate: '' }));
+  const people = table([['name', '이름', 'text'], ['self', '본인', 'check'], ['mate', '동반', 'check'], ['kids', '자녀', 'text', '0'], ['note', '비고', 'text']], now.people, () => ({ name: '', self: true })), rooms = table([['name', '방', 'text'], ['who', '묵는 사람', 'text']], now.rooms, () => ({ name: '', who: '' }));
+  const drop = ev && ['삭제', () => {
+    if (!confirm(`'${ev.name}' 정산을 삭제할까요? 적은 금액은 장부에 그대로 남습니다.`)) return false;
+    if (d.entries.some((e) => e.event === ev.id && e.cur)) { toast('외화로 적은 금액이 있어 삭제할 수 없습니다. 먼저 원으로 바꿔 주세요.'); return false; }
+    act(`${ev.name} 정산 삭제`, (x) => { x.events = x.events.filter((y) => y.id !== ev.id); x.entries.forEach((e) => { if (e.event === ev.id) delete e.event; }); });
+  }];
+  ask(ev ? `${ONE} 정산 고치기` : `${ONE} 추가`, [field(`${ONE} 이름`, text('name', now.name, { required: true, placeholder: TRIP ? '예: 오키나와 겨울 여행' : '예: 서울 뮤지컬 번개' })), field('시작하는 날', dayInput('start', now.start, '시작하는 날')), field('마지막 날', dayInput('end', now.end, '마지막 날'), '하루면 비워 두세요.'),
+    TRIP ? [el('h3', {}, '환율'), rates.node, el('h3', {}, '참가자'), people.node, el('h3', {}, '숙소'), rooms.node] : field('참석 인원', text('count', now.count || '', { inputmode: 'numeric' }), '적으면 1인 비용이 나옵니다.'), field('메모', note)], (f) => {
+    const next = { ...now, id: ev?.id || newId(), name: f.name.value.trim(), start: readDay(f.start.value, '시작하는 날', true), end: readDay(f.end.value, '마지막 날'), note: note.value.trim() };
+    if (next.end && next.end < next.start) throw new Error('마지막 날이 시작하는 날보다 빠릅니다.');
+    if (TRIP) {
+      next.rates = rates.read().filter((r) => r.rate !== '').map((r) => ({ code: r.code, rate: readMoneyFine(r.rate) }));
+      const used = d.entries.find((e) => e.event === next.id && e.cur && !next.rates.some((r) => r.code === e.cur));
+      if (used) throw new Error(`${curName(used.cur)}로 적은 금액이 있어 환율을 뺄 수 없습니다.`);
+      next.people = people.read().filter((p) => p.name).map((p) => ({ ...p, kids: +p.kids || 0 }));
+      next.rooms = rooms.read().filter((r) => r.name || r.who);
+    } else { next.people = []; const c = f.count.value.trim(); if (c && !/^\d{1,3}$/.test(c)) throw new Error('참석 인원은 숫자로 적어 주세요.'); next.count = +c || 0; }
+    act(`${next.name} 정산`, (x) => { if (x.events.some((y) => y.id === next.id)) x.events = x.events.map((y) => (y.id === next.id ? next : y)); else x.events.push(next); });
+  }, drop);
+}
+const readMoneyFine = (v) => { const x = calc(v); if (!(x > 0)) throw new Error('환율은 숫자로 적어 주세요. 예: 1468.36'); return x; };
+
+// ---------- 회비 안내 ----------
+function info() {
+  const fee = [...d.fees].sort((a, b) => b.from.localeCompare(a.from));
+  return [el('div', { class: 'head' }, el('h2', {}, '회비 안내'), can ? el('div', { class: 'acts' }, btn('회비와 계좌 고치기', infoForm), btn('회원 고치기', memberForm), btn('기준 고치기', ruleForm)) : ''),
+    el('dl', { class: 'facts' }, [['한 달 회비', w(feeAt(d, monthNow()))], ['계좌', d.account || '적지 않음'], ['회원', `${d.members.filter((m) => isOn(d, m, monthNow())).length}명`], ['장부 시작', `${+d.start.slice(0, 4)}년 ${+d.start.slice(5)}월, ${w(d.opening)}`]].map(([k, v]) => el('div', {}, el('dt', {}, k), el('dd', {}, v)))),
+    fee.length > 1 ? el('p', { class: 'soft' }, `회비 변경: ${fee.map((f) => `${f.from.replace('-', '. ')}.부터 ${w(f.amount)}`).join(', ')}`) : '',
+    el('h3', {}, '경조금과 지출 기준'), d.rules.length ? el('ul', { class: 'mini rules' }, d.rules.map((r) => el('li', {}, el('span', {}, r.name), el('b', {}, r.text)))) : el('p', { class: 'soft' }, '아직 적은 기준이 없습니다.')];
+}
+function infoForm() {
+  const fees = table([['from', '적용하는 달', 'text', '2026. 1.'], ['amount', '한 달 회비', 'text', '50000']], d.fees.map((f) => ({ from: f.from.replace('-', '. ') + '.', amount: n(f.amount) })), () => ({ from: '', amount: '' }));
+  ask('회비와 계좌 고치기', [field('계좌', text('account', d.account)), el('h3', {}, '한 달 회비'), fees.node, field('장부를 시작한 달', text('start', d.start.replace('-', '. ') + '.', { required: true })), field('시작할 때 있던 돈', text('opening', n(d.opening), { required: true }))], (f) => {
+    const list = fees.read().filter((x) => x.from || x.amount).map((x) => ({ from: readDay(x.from, '적용하는 달', true).slice(0, 7), amount: readMoney(x.amount, '한 달 회비', true) })), start = readDay(f.start.value, '장부를 시작한 달', true).slice(0, 7), opening = readMoney(f.opening.value, '시작할 때 있던 돈', true), account = f.account.value.trim();
+    if (!list.length) throw new Error('한 달 회비를 적어 주세요.');
+    act('회비 안내', (x) => Object.assign(x, { fees: list, start, opening, account }));
+  });
+}
+function memberForm() {
+  const month = (s) => (s ? s.replace('-', '. ') + '.' : ''), list = table([['name', '이름', 'text'], ['from', '회비 시작 달', 'text', '처음부터'], ['until', '마지막 달', 'text', '계속']], d.members.map((m) => ({ ...m, from: month(m.from), until: month(m.until) })), () => ({ id: newId(), name: '', from: month(monthNow()), until: '' }));
+  ask('회원 고치기', [el('p', {}, '그만둔 회원은 빼지 말고 마지막 달을 적으세요. 낸 회비가 그대로 남습니다.'), list.node], () => {
+    const next = list.read().filter((m) => m.name).map((m) => ({ ...m, from: readDay(m.from, '회비 시작 달').slice(0, 7), until: readDay(m.until, '마지막 달').slice(0, 7) }));
+    const lost = d.members.find((m) => !next.some((x) => x.id === m.id) && Object.values(d.dues).some((r) => r[m.id]));
+    if (lost) throw new Error(`${lost.name} 님은 낸 회비가 있어 뺄 수 없습니다. 마지막 달을 적어 주세요.`);
+    act('회원', (x) => { x.members = next; });
+  });
+}
+function ruleForm() {
+  const list = table([['name', '항목', 'text', '예: 경조사'], ['text', '기준', 'text', '예: 500,000원']], d.rules, () => ({ name: '', text: '' }));
+  ask('기준 고치기', list.node, () => { const next = list.read().filter((r) => r.name || r.text); act('지출 기준', (x) => { x.rules = next; }); });
+}
+
+// ---------- 그리기 ----------
+const make = { home, dues, book, events, info };
+function go(t) { tab = t; paint(); scrollTo(0, 0); }
+function paint() {
+  const spot = $('.sheet')?.scrollLeft || 0, opened = new Set([...document.querySelectorAll('main details[open] > summary > b')].map((b) => b.textContent)), was = $('main').dataset.tab === tab;
+  if (!years(d).includes(year)) year = years(d)[0];
+  $('#menu').replaceChildren(...TABS.map(([t, label]) => el('button', { type: 'button', 'aria-current': t === tab && 'page', onclick: () => go(t) }, label)));
+  $('main').replaceChildren(hero(), el('section', { class: `part fee-${tab}` }, el('div', { class: 'wrap' }, make[tab]())));
+  $('main').dataset.tab = tab;
+  if (was && tab === 'events') document.querySelectorAll('main details.post').forEach((x) => { x.open = opened.has($('summary > b', x).textContent); });
+  const s = $('.sheet');
+  if (s) s.scrollLeft = was ? spot : year === new Date().getFullYear() && s.scrollWidth > s.clientWidth ? Math.max(0, ($('.now', s)?.offsetLeft || 0) - 180) : 0;
+}
+enterFee((fee, tools) => {
+  if (queue.length) return; // 고치던 것이 있으면 저장할 때 새 자료와 맞춥니다
+  ({ at, can, me } = fee);
+  io = tools;
+  d = clean(fee.data);
+  paint();
+});

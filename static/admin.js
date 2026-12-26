@@ -1,9 +1,10 @@
 // 모임 관리: 첫 화면, 회원, 백업. 게시물 편집은 editor.js에 있습니다.
-import { $, ask, dialog, el, toast } from './common.js';
-import { GROUPS } from './groups.js';
-import { photoLoader } from './photos.js';
-import { contentTab } from './editor.js';
-import { backupTab } from './backup.js';
+import { $, ask, dialog, el, toast } from './common.js?v=5';
+import { GROUPS } from './groups.js?v=5';
+import { photoLoader } from './photos.js?v=5';
+import { contentTab } from './editor.js?v=5';
+import { backupTab } from './backup.js?v=5';
+import { feeTab } from './admin-fee.js?v=5';
 
 const KEY = 'moim-admin', TABS = [['content', '내용 편집'], ['members', '회원'], ['backup', '백업과 복원']];
 let state = null, turn = 0;
@@ -61,11 +62,11 @@ export async function route() {
   const body = el('div', { class: 'tab' }, el('p', { class: 'hint' }, '불러오는 중입니다…'));
   $('#view').replaceChildren(
     el('div', { class: 'title' }, el('h1', {}, g.name), el('button', { type: 'button', onclick: () => window.open(`${pageOf(g)}#preview`) }, '회원 화면 미리보기')),
-    el('nav', { class: 'tabs', 'aria-label': `${g.name} 관리` }, TABS.map(([t, name]) => el('a', { href: `#${g.id}/${t}`, 'aria-current': t === tab && 'page' }, name))), body);
+    el('nav', { class: 'tabs', 'aria-label': `${g.name} 관리` }, (g.fee ? [TABS[0], ['fee', '회비'], ...TABS.slice(1)] : TABS).map(([t, name]) => el('a', { href: `#${g.id}/${t}`, 'aria-current': t === tab && 'page' }, name))), body);
   const info = state.groups.find((x) => x.id === g.id);
   if (!info) return body.replaceChildren(oldServer());
   try {
-    const parts = await (tab === 'members' ? membersTab(g, info) : tab === 'backup' ? backupTab(g) : contentTab(g));
+    const parts = await (tab === 'members' ? membersTab(g, info) : tab === 'fee' && g.fee ? feeTab(g, info) : tab === 'backup' ? backupTab(g) : contentTab(g));
     if (my === turn) body.replaceChildren(...[parts].flat());
   } catch (e) { if (my === turn) body.replaceChildren(el('p', { class: 'm-error', role: 'alert' }, e.message)); }
 }
@@ -74,13 +75,13 @@ const oldServer = () => el('p', { class: 'warn' }, '구글 서버 코드가 예�
 // ---------- 첫 화면 ----------
 function home() {
   const go = (href, label, props = {}) => el('a', { class: 'btn', href, ...props }, label), outside = { target: '_blank', rel: 'noopener noreferrer' };
-  $('#view').replaceChildren(el('div', { class: 'title' }, el('h1', {}, '모임 고르기')), ...(state.version >= 3 ? [] : [oldServer()]), el('ul', { class: 'groups' }, known().map((g) => {
+  $('#view').replaceChildren(el('div', { class: 'title' }, el('h1', {}, '모임 고르기')), ...(state.version >= 4 ? [] : [oldServer()]), el('ul', { class: 'groups' }, known().map((g) => {
     if (g.admin) return el('li', {}, el('h2', {}, g.name), el('p', {}, '회원과 게시물을 전용 관리자 화면에서 관리합니다. 비밀번호가 따로 있습니다.'), el('div', { class: 'row' }, go(g.admin, '관리자 화면 열기', { ...outside, class: 'btn main' }), go(g.page, '홈페이지', outside)));
     const s = state.groups.find((x) => x.id === g.id) || { users: [] }, wait = s.users.filter((u) => u.waiting).length, locked = s.users.filter((u) => u.locked).length;
     return el('li', {}, el('h2', {}, g.name),
       el('p', {}, s.at ? `회원 ${s.users.length}명, 사진 ${s.photos}장` : '아직 올린 내용이 없습니다. 백업과 복원에서 폴더를 가져오거나 바로 만들어 보세요.', s.at && el('br'), s.at && `${when(s.at)}에 고침`),
       wait || locked ? el('p', { class: 'note' }, [wait && `첫 로그인 전 ${wait}명`, locked && `잠긴 회원 ${locked}명`].filter(Boolean).join(', ')) : null,
-      el('div', { class: 'row' }, go(`#${g.id}/content`, '내용 편집', { class: 'btn main' }), go(`#${g.id}/members`, '회원'), go(`#${g.id}/backup`, '백업'),
+      el('div', { class: 'row' }, go(`#${g.id}/content`, '내용 편집', { class: 'btn main' }), g.fee && go(`#${g.id}/fee`, '회비'), go(`#${g.id}/members`, '회원'), go(`#${g.id}/backup`, '백업'),
         g.added && el('button', { type: 'button', onclick: () => groupForm(g) }, '이름 바꾸기'), g.added && !s.users.length && el('button', { type: 'button', class: 'danger', onclick: () => dropGroup(g) }, '모임 삭제')));
   })), ...(state.version >= 3 ? [el('p', {}, el('button', { type: 'button', onclick: () => groupForm() }, '모임 추가'))] : []));
 }

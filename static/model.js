@@ -1,5 +1,5 @@
 // 모임 자료의 모양을 한 가지로 맞추고 날짜를 읽습니다. 회원 화면과 관리자 화면이 함께 씁니다.
-import { SECTIONS } from './groups.js';
+import { SECTIONS } from './groups.js?v=5';
 
 const pad = (n) => String(n).padStart(2, '0');
 // '2026. 10. 9.', '2026-10', '2026' → '2026-10-09', '2026-10', '2026'. 읽을 수 없으면 빈 글자
@@ -34,6 +34,8 @@ export function normalize(group, data, images = {}) {
   d.cover = { ...d.cover };
   if (group === 'young') d.cover.title = d.cover.title?.replace(/富\s*(?:Ⅱ|II)$/, '富'); // 예전 이름으로 저장된 자료도 새 이름으로 보입니다
   for (const k of LISTS) d[k] = (Array.isArray(d[k]) ? d[k] : []).map((x, i) => ({ ...x, id: x.id || `${k[0]}${i}` }));
+  if (!d.tidy && (group === 'gosamo' || group === 'sarang')) d.links = d.links.filter((l) => l.name !== '일지'); // 예전 구글 문서 '일지' 버튼은 뺍니다. 나중에 새로 넣은 것은 그대로 둡니다
+  d.tidy = 1;
   const had = Array.isArray(d.sections) ? d.sections.filter((s) => SECTIONS[s.id]) : [];
   d.sections = [...had, ...Object.keys(SECTIONS).filter((id) => !had.some((s) => s.id === id)).map((id) => ({ id }))];
   return d;

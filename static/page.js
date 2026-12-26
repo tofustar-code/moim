@@ -1,14 +1,14 @@
 // 회원 화면. 모든 모임이 이 파일 하나를 함께 쓰고, 내용은 관리자 화면에서 고칩니다.
-import { $, el, esc, link, toast } from './common.js';
-import { named } from './named.js';
-import { SECTIONS } from './groups.js';
-import { enter, photoUrl, sendRsvp, watchPhotos } from './member.js';
-import { asDate, dayText, isFull, newest, today, posCss } from './model.js';
+import { $, el, esc, link, toast } from './common.js?v=5';
+import { named } from './named.js?v=5';
+import { SECTIONS } from './groups.js?v=5';
+import { enter, photoUrl, sendRsvp, watchPhotos } from './member.js?v=5';
+import { asDate, dayText, isFull, newest, today, posCss } from './model.js?v=5';
 
 const out = 'target="_blank" rel="noopener noreferrer"', DAY = 864e5, FIRST_PHOTOS = 12, FIRST_YEARS = 4;
 const pic = (id, alt = '', full = false, pos = '') => `<img ${pos ? `data-pos="${esc(pos)}"` : ''} data-photo="${esc(id)}" ${full ? `data-full="${full}"` : ''} alt="${esc(alt)}" decoding="async">`;
 const more = (u, label) => (u ? `<a class="more" href="${link(u)}" ${out}>${label}</a>` : '');
-let data, me, rsvp, preview;
+let data, me, rsvp, preview, fee;
 const view = { filter: '', word: '', all: false, kind: '', years: false }; // 골라 보기 상태
 
 // ---------- 표지 ----------
@@ -59,7 +59,15 @@ const post = (n, open) => `<details class="post"${open ? ' open' : ''}><summary>
   <div>${n.img ? pic(n.img, '', true) : ''}${n.body ? `<p class="text">${esc(n.body)}</p>` : ''}${more(n.url, '자세히 보기')}</div></details>`;
 const notices = () => [...data.notices].sort((a, b) => Boolean(b.pin) - Boolean(a.pin) || newest(a, b)).map((n, i) => post(n, i === 0)).join('');
 const pages = () => data.pages.map((p) => post(p)).join('');
-const linksHtml = () => (data.links.length ? `<ul class="link-list">${data.links.map((l) => `<li><a href="${link(l.url)}" ${out}><b>${esc(l.name)}</b>${l.note ? `<span>${esc(l.note)}</span>` : ''}</a></li>`).join('')}</ul>` : '');
+// 회비 화면이 있으면 예전 '회비' 문서 버튼 자리에 넣습니다.
+const feePage = () => (preview ? 'fee.html#admin' : 'fee.html');
+function linkList() {
+  if (!fee) return data.links;
+  const at = data.links.findIndex((l) => l.name === '회비'), rest = data.links.filter((l) => l.name !== '회비');
+  rest.splice(Math.max(0, at), 0, { name: '회비', note: '잔액과 납부 현황', own: feePage() });
+  return rest;
+}
+const linksHtml = () => (linkList().length ? `<ul class="link-list">${linkList().map((l) => `<li><a href="${l.own || link(l.url)}" ${l.own ? '' : out}><b>${esc(l.name)}</b>${l.note ? `<span>${esc(l.note)}</span>` : ''}</a></li>`).join('')}</ul>` : '');
 
 // ---------- 사진 ----------
 let shown = []; // 지금 목록에 있는 사진. 크게 보기에서 앞뒤로 넘길 때 씁니다
@@ -133,12 +141,12 @@ function records() {
 const make = { schedule, notices, links: linksHtml, photos, records, pages };
 const nameOf = (s) => s.title || SECTIONS[s.id];
 function draw(next) {
-  if (next) ({ data, me, rsvp, preview } = next);
+  if (next) ({ data, me, rsvp, preview, fee } = next);
   const parts = data.sections.filter((s) => !s.hidden).map((s) => [s, make[s.id]()]).filter(([, html]) => html);
   const root = document.documentElement.style;
   if (/^#[0-9a-f]{6}$/i.test(data.cover.color || '')) root.setProperty('--main', data.cover.color); else root.removeProperty('--main');
   if (data.cover.title) document.title = data.cover.title;
-  $('#menu').innerHTML = parts.filter(([s]) => s.id !== 'links').map(([s]) => `<a href="#${s.id}">${esc(nameOf(s))}</a>`).join('');
+  $('#menu').innerHTML = parts.filter(([s]) => s.id !== 'links').map(([s]) => `<a href="#${s.id}">${esc(nameOf(s))}</a>`).join('') + (fee ? `<a href="${feePage()}">회비</a>` : '');
   $('main').innerHTML = cover() + parts.map(([s, html]) => `<section class="part ${s.id}" id="${s.id}"><div class="wrap"><h2>${esc(nameOf(s))}</h2><div class="body">${html}</div></div></section>`).join('');
   for (const box of ['.brand', '#foot', '.cover h1']) $(box).replaceChildren(...named(data.cover.title || document.title));
   document.querySelectorAll('.cover [data-pos]').forEach((img) => { img.style.objectPosition = posCss(img.dataset.pos); });

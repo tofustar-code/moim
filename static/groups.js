@@ -1,7 +1,7 @@
 // 처음부터 있던 모임. 새 모임은 관리자 화면의 '모임 추가'로 만들고, 서버에 저장됩니다.
 export const GROUPS = [
-  { id: 'gosamo', name: '고사모', folder: '1. 고사모' },
-  { id: 'sarang', name: '사랑나라', folder: '2. 사랑나라' },
+  { id: 'gosamo', name: '고사모', folder: '1. 고사모', fee: true },
+  { id: 'sarang', name: '사랑나라', folder: '2. 사랑나라', fee: true },
   { id: 'eagle', name: '봉명독수리', folder: '3. 봉명독수리' },
   // 서버와 비밀번호가 따로 있는 모임은 주소만 연결합니다.
   { id: 'romantic', name: '낭만1번지 여행스케치', page: 'https://tofustar-code.github.io/romantic/', admin: 'https://tofustar-code.github.io/romantic/admin.html' },

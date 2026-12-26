@@ -1,18 +1,18 @@
 // 회원 로그인과 사진 불러오기. 모임 내용과 사진은 로그인한 뒤에만 서버에서 받습니다.
-import { $, ask, dialog, el, toast } from './common.js';
-import { named } from './named.js';
-import { normalize } from './model.js';
-import { photoLoader } from './photos.js';
+import { $, ask, dialog, el, toast } from './common.js?v=5';
+import { named } from './named.js?v=5';
+import { normalize } from './model.js?v=5';
+import { photoLoader } from './photos.js?v=5';
 
 // 관리자 화면에서 추가한 모임은 group/?g=모임번호 주소를 씁니다.
-const GROUP = document.documentElement.dataset.group || (/^g[0-9a-f]{8}$/.exec(new URLSearchParams(location.search).get('g')) || [''])[0], KEY = `moim-${GROUP}-token`, BOX = `moim-${GROUP}-pics`, HOME = `moim-${GROUP}-home`;
+const GROUP = document.documentElement.dataset.group || (/^g[0-9a-f]{8}$/.exec(new URLSearchParams(location.search).get('g')) || [''])[0], KEY = `moim-${GROUP}-token`, BOX = `moim-${GROUP}-pics`, HOME = `moim-${GROUP}-home`, FEE = `moim-${GROUP}-fee`;
 const token = () => sessionStorage.getItem(KEY) || localStorage.getItem(KEY) || '';
 const kept = () => Boolean(localStorage.getItem(KEY)); // 자동 접속 기기에만 사진을 보관합니다
 const api = (action, body) => ask(action, body, { token: token() });
 function forget() {
   sessionStorage.removeItem(KEY);
   localStorage.removeItem(KEY);
-  for (const s of [sessionStorage, localStorage]) s.removeItem(HOME);
+  for (const s of [sessionStorage, localStorage]) { s.removeItem(HOME); s.removeItem(FEE); }
   try { for (const b of [BOX, `moim-${GROUP}-photos`]) caches.delete(b).catch(() => {}); } catch { /* 지원하지 않는 브라우저 */ }
 }
 // 화면을 10분 넘게 두었다가 돌아오면 새 내용을 받습니다. 보던 자리는 브라우저가 기억합니다.
@@ -115,7 +115,7 @@ export async function enter(draw) {
   if (!GROUP) { document.body.append(el('p', { class: 'm-wait' }, '주소가 올바르지 않습니다. 모임에서 받은 주소로 들어와 주세요.')); return; }
   const open = (home) => {
     document.body.classList.remove('locked');
-    draw({ data: normalize(GROUP, home.data, home.images), me: home.me, rsvp: home.rsvp || [], preview });
+    draw({ data: normalize(GROUP, home.data, home.images), me: home.me, rsvp: home.rsvp || [], fee: Boolean(home.fee), preview });
   };
   const empty = () => document.body.append(el('p', { class: 'm-wait' }, '아직 올린 내용이 없습니다. 관리자에게 알려 주세요.'));
   const note = el('p', { class: 'm-wait', role: 'status' }, '불러오는 중입니다…');
@@ -145,8 +145,8 @@ export async function enter(draw) {
     }
   } else home = await loginForm();
   if (home.same) {
-    const changed = JSON.stringify(home.rsvp) !== JSON.stringify(saved.rsvp);
-    home = { ...saved, rsvp: home.rsvp, me: home.me };
+    const changed = JSON.stringify(home.rsvp) !== JSON.stringify(saved.rsvp) || Boolean(home.fee) !== Boolean(saved.fee);
+    home = { ...saved, rsvp: home.rsvp, me: home.me, fee: home.fee };
     store(home);
     if (changed) open(home);
     return;
@@ -156,4 +156,57 @@ export async function enter(draw) {
   store(home);
   open(home);
   loader.dropOld(Object.values(home.images));
+}
+
+// ---------- 회비 ----------
+// 회비 화면(fee.html)이 씁니다. 관리자 화면에서 열면 관리자로, 그 밖에는 회원으로 들어갑니다.
+export async function enterFee(draw) {
+  const key = () => sessionStorage.getItem('moim-admin') || '', admin = location.hash === '#admin' && Boolean(key());
+  const io = {
+    admin,
+    read: (at) => (admin ? ask('admin/fee', { group: GROUP }, { admin: key() }) : api('fee', at ? { at } : {})),
+    save: (body) => (admin ? ask('admin/fee/save', { ...body, group: GROUP }, { admin: key() }) : api('fee/save', body)),
+    keep: (fee) => { if (!admin) try { shelf().setItem(FEE, JSON.stringify(fee)); } catch { /* 저장 공간이 부족해도 화면은 보입니다 */ } },
+    // 고치는 사이에 로그인이 풀리면 고친 것을 둔 채 다시 로그인합니다.
+    login: async () => {
+      if (admin) return adminAgain();
+      document.body.classList.add('locked');
+      const home = await loginForm();
+      store(home);
+      document.body.classList.remove('locked');
+    },
+  };
+  const note = el('p', { class: 'm-wait', role: 'status' }, '불러오는 중입니다…');
+  if (!admin && !token()) store(await loginForm());
+  let saved = null;
+  try { saved = admin ? null : JSON.parse(shelf().getItem(FEE)); } catch { /* 새로 받습니다 */ }
+  const open = (fee) => { document.body.classList.remove('locked'); draw(fee, io); };
+  if (admin) $('#account').hidden = true;
+  else if (saved || stored()) setupAccount((saved || stored()).me.name);
+  if (saved?.data) open(saved); else document.body.append(note);
+  try {
+    let fee = await io.read(saved?.at);
+    note.remove();
+    if (fee.same) { fee = { ...saved, can: fee.can, me: fee.me }; if (fee.can !== saved.can) open(fee); io.keep(fee); return; }
+    if (!admin && !saved && !$('#account').textContent) setupAccount(fee.me.name);
+    if (!fee.data) { document.body.classList.add('locked'); $('.m-wait')?.remove(); document.body.append(el('p', { class: 'm-wait' }, '아직 회비 자료가 없습니다. 관리자에게 알려 주세요.', el('br'), el('a', { href: './' }, '모임 화면으로'))); return; }
+    io.keep(fee);
+    open(fee);
+  } catch (e) {
+    if (e.status === 401 && !admin) return leave();
+    if (saved?.data) toast('새 내용을 확인하지 못했습니다. 저장해 둔 내용을 보여 드립니다.');
+    note.textContent = e.status === 404 ? '회비 기능을 준비하고 있습니다. 관리자가 서버를 새 버전으로 배포하면 열립니다.' : e.message;
+  }
+}
+function adminAgain() {
+  return new Promise((done, stop) => {
+    const error = el('p', { class: 'm-error', role: 'alert', hidden: true }), input = el('input', { type: 'password', autocomplete: 'current-password', required: true });
+    const d = dialog('다시 로그인', el('p', {}, '시간이 지나 로그아웃되었습니다. 고친 내용은 그대로 있습니다.'), el('form', { onsubmit: async (e) => {
+      e.preventDefault();
+      error.hidden = true;
+      try { sessionStorage.setItem('moim-admin', (await ask('admin/login', { password: input.value })).admin); done(); d.close(); } catch (err) { error.textContent = err.message; error.hidden = false; }
+    } }, el('label', { class: 'm-field' }, el('span', {}, '관리자 비밀번호'), input), error, el('div', { class: 'm-actions' }, el('button', { class: 'm-main' }, '로그인하고 저장'))));
+    d.addEventListener('close', () => stop(new Error('아직 저장하지 않았습니다.')));
+    input.focus();
+  });
 }

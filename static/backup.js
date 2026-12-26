@@ -1,9 +1,10 @@
 // 백업과 복원: 이전 내용, 사진까지 담은 백업 파일, 처음 자료 폴더
-import { $, el, toast } from './common.js';
-import { api, route, setState, when, working } from './admin.js';
-import { load } from './editor.js';
-import { normalize } from './model.js';
-import { readData, uploadPhotos, usedImages } from './upload.js';
+import { $, el, toast } from './common.js?v=5';
+import { api, route, setState, when, working } from './admin.js?v=5';
+import { load } from './editor.js?v=5';
+import { normalize } from './model.js?v=5';
+import { clean } from './fee-model.js?v=5';
+import { readData, uploadPhotos, usedImages } from './upload.js?v=5';
 
 export async function backupTab(g) {
   const [now, { versions }] = await Promise.all([load(g), api('versions', { group: g.id })]);
@@ -23,8 +24,9 @@ export async function backupTab(g) {
       const part = ids.slice(i, i + 2), [big, small] = await Promise.all([api('photos', { ids: part }), api('smalls', { ids: part })]);
       for (const id of part) if (big.photos[id]) photos[id] = [big.photos[id], small.photos[id] || ''];
     }
+    const fee = g.fee ? (await api('fee', { group: g.id })).data : null;
     const t = new Date(), day = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
-    const a = el('a', { href: URL.createObjectURL(new Blob([JSON.stringify({ moim: g.id, data: now.data, photos })], { type: 'application/json' })), download: `${g.name}-백업-${day}.json` });
+    const a = el('a', { href: URL.createObjectURL(new Blob([JSON.stringify({ moim: g.id, data: now.data, photos, ...(fee ? { fee } : {}) })], { type: 'application/json' })), download: `${g.name}-백업-${day}.json` });
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
     const lost = ids.length - Object.keys(photos).length;
@@ -43,7 +45,9 @@ export async function backupTab(g) {
     for (let i = 0; i < ids.length; i += 200) (await api('have', { ids: ids.slice(i, i + 200) })).ids.forEach((id) => have.add(id));
     const todo = ids.filter((id) => !have.has(id));
     for (const [i, id] of todo.entries()) { say.textContent = `사진을 되살리는 중입니다. ${i + 1} / ${todo.length}`; await api('photo', { id, data: b.photos[id][0], small: b.photos[id][1] }); }
-    done((await api('publish', { group: g.id, data: normalize(g.id, b.data), base: now.at, what: '백업 파일로 복원' })).state, '백업 파일의 내용으로 되살렸습니다.');
+    const { state } = await api('publish', { group: g.id, data: normalize(g.id, b.data), base: now.at, what: '백업 파일로 복원' });
+    if (g.fee && b.fee?.v === 1 && confirm('백업 파일에 있는 회비 자료로도 바꿀까요? 지금 회비는 이전 회비에 남습니다.')) await api('fee/save', { group: g.id, data: clean(b.fee), base: (await api('fee', { group: g.id })).at, keep: true, what: '백업 파일로 복원' });
+    done(state, '백업 파일의 내용으로 되살렸습니다.');
   }) });
   const folder = el('input', { type: 'file', webkitdirectory: true, multiple: true, hidden: true, onchange: run(async (e) => {
     const files = [...e.target.files], inFolder = (f) => f.webkitRelativePath.split('/').slice(1).join('/').normalize('NFC');
