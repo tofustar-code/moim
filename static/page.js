@@ -1,9 +1,9 @@
 // 회원 화면. 모든 모임이 이 파일 하나를 함께 쓰고, 내용은 관리자 화면에서 고칩니다.
-import { $, el, esc, link, toast } from './common.js?v=7';
-import { named } from './named.js?v=7';
-import { SECTIONS } from './groups.js?v=7';
-import { enter, photoUrl, sendRsvp, watchPhotos } from './member.js?v=7';
-import { asDate, dayText, isFull, newest, today, posCss, sortLinks } from './model.js?v=7';
+import { $, el, esc, link, toast } from './common.js?v=8';
+import { named } from './named.js?v=8';
+import { SECTIONS } from './groups.js?v=8';
+import { enter, photoUrl, sendRsvp, watchPhotos } from './member.js?v=8';
+import { asDate, dayText, isFull, newest, today, posCss, sortLinks } from './model.js?v=8';
 
 const out = 'target="_blank" rel="noopener noreferrer"', DAY = 864e5, FIRST_PHOTOS = 12, FIRST_YEARS = 4;
 const pic = (id, alt = '', full = false, pos = '') => `<img ${pos ? `data-pos="${esc(pos)}"` : ''} data-photo="${esc(id)}" ${full ? `data-full="${full}"` : ''} alt="${esc(alt)}" decoding="async">`;

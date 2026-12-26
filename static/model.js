@@ -1,5 +1,5 @@
 // 모임 자료의 모양을 한 가지로 맞추고 날짜를 읽습니다. 회원 화면과 관리자 화면이 함께 씁니다.
-import { SECTIONS } from './groups.js?v=7';
+import { SECTIONS } from './groups.js?v=8';
 
 const pad = (n) => String(n).padStart(2, '0');
 // '2026. 10. 9.', '2026-10', '2026' → '2026-10-09', '2026-10', '2026'. 읽을 수 없으면 빈 글자
@@ -28,10 +28,10 @@ export const newId = () => 'i' + crypto.randomUUID().replace(/-/g, '').slice(0, 
 export const newest = (a, b) => (b.date || '').localeCompare(a.date || '');
 
 const LISTS = ['links', 'notices', 'schedule', 'photos', 'albums', 'records', 'pages'];
-// 고사모와 사랑나라의 바로가기는 이 순서로 놓고, 다른 버튼은 관리자가 정한 순서대로 뒤에 둡니다.
+// 회비를 쓰는 모임의 바로가기는 이 순서로 놓고, 다른 버튼은 관리자가 정한 순서대로 뒤에 둡니다.
 const LINK_ORDER = ['밴드', '카페', '회비', '연락처'];
 const place = (l) => (LINK_ORDER.indexOf(l.name.trim()) + 1) || 99;
-export const sortLinks = (group, list) => (group === 'gosamo' || group === 'sarang' ? [...list].sort((a, b) => place(a) - place(b)) : list);
+export const sortLinks = (group, list) => (['gosamo', 'sarang', 'korean'].includes(group) ? [...list].sort((a, b) => place(a) - place(b)) : list);
 // 처음에 data.js로 올린 자료도 새 모양으로 바꿉니다. 서버에는 관리자 화면에서 저장할 때 새 모양으로 남습니다.
 export function normalize(group, data, images = {}) {
   let d = data?.v === 2 ? structuredClone(data) : data ? { v: 2, ...OLD[group]?.(data, (n) => images[n] || '') } : { v: 2 };

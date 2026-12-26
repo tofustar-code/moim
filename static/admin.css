@@ -20,6 +20,8 @@ form.panel .m-field{margin-top:10px}
 .groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
 .groups+p{margin-top:16px}.groups li{border-top:6px solid #234b43!important;display:flex;flex-direction:column;gap:8px;padding:24px;border:1px solid #d8dbde;border-radius:18px;background:#fff}.groups p{color:#5a6169}.groups .note{color:#8a5a00}.groups .row{margin-top:auto;padding-top:10px}
 
+.find,.todo{margin-bottom:16px;padding:16px 24px}.find .m-field{margin:0}.find input{max-width:360px}.found{margin-top:8px}
+.todo{border-left:6px solid #b98a1c}.todo summary{min-height:32px;font-size:18px;font-weight:700;cursor:pointer}.todo .items{margin-top:8px}.items .btn{flex:none}
 .tabs{display:flex;gap:28px;margin-bottom:20px;border-bottom:1px solid #d8dbde}.tabs a{display:inline-flex;align-items:center;min-height:48px;color:#5a6169;font-weight:600;text-decoration:none;border-bottom:3px solid transparent}.tabs a[aria-current]{color:#1d2125;border-color:#234b43}
 .editor{display:grid;grid-template-columns:196px minmax(0,1fr);gap:20px;align-items:start}
 .side{display:grid;gap:2px;position:sticky;top:16px}#view .side button{justify-content:space-between;border-color:transparent;background:none}#view .side button:hover{background:#eceeed}#view .side [aria-pressed=true]{background:#fff;border-color:#234b43;color:#234b43}.side span{font-weight:400;color:#5a6169}

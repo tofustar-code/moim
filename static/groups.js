@@ -6,6 +6,7 @@ export const GROUPS = [
   // 서버와 비밀번호가 따로 있는 모임은 주소만 연결합니다.
   { id: 'romantic', name: '낭만1번지 여행스케치', page: 'https://tofustar-code.github.io/romantic/', admin: 'https://tofustar-code.github.io/romantic/admin.html' },
   { id: 'young', name: '영앤부', folder: '5. 영앤부' },
+  { id: 'korean', name: '국어과', folder: '6. 국어과', fee: true },
 ];
 // 표지에서 고르는 모임 색
 export const COLORS = [['', '기본 색'], ['#234b43', '초록'], ['#8c3a2e', '벽돌'], ['#1f3f73', '남색'], ['#3a4a5e', '청회색'], ['#5b3a66', '보라'], ['#6b4a2a', '갈색'], ['#17595f', '청록']];

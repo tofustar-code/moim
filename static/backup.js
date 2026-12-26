@@ -1,11 +1,29 @@
 // 백업과 복원: 이전 내용, 사진까지 담은 백업 파일, 처음 자료 폴더
-import { $, el, toast } from './common.js?v=7';
-import { api, route, setState, when, working } from './admin.js?v=7';
-import { load } from './editor.js?v=7';
-import { normalize } from './model.js?v=7';
-import { clean } from './fee-model.js?v=7';
-import { readData, uploadPhotos, usedImages } from './upload.js?v=7';
+import { $, el, toast } from './common.js?v=8';
+import { api, route, setState, when, working } from './admin.js?v=8';
+import { load } from './editor.js?v=8';
+import { normalize } from './model.js?v=8';
+import { clean } from './fee-model.js?v=8';
+import { readData, uploadPhotos, usedImages } from './upload.js?v=8';
 
+// 글, 사진, 회비를 파일 하나로 내려받습니다. 받지 못한 사진 수를 돌려줍니다.
+export async function saveBackup(g, data, tell) {
+  const ids = [...usedImages(data)], photos = {};
+  for (let i = 0; i < ids.length; i += 2) {
+    tell(`${g.name} 사진을 담는 중입니다. ${i} / ${ids.length}`);
+    const part = ids.slice(i, i + 2), [big, small] = await Promise.all([api('photos', { ids: part }), api('smalls', { ids: part })]);
+    for (const id of part) if (big.photos[id]) photos[id] = [big.photos[id], small.photos[id] || ''];
+  }
+  const fee = g.fee ? (await api('fee', { group: g.id })).data : null;
+  const t = new Date(), day = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+  const a = el('a', { href: URL.createObjectURL(new Blob([JSON.stringify({ moim: g.id, data, photos, ...(fee ? { fee } : {}) })], { type: 'application/json' })), download: `${g.name}-백업-${day}.json` });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  const count = Object.keys(photos).length, lost = ids.length - count;
+  // 사진이 모두 담겼을 때만 백업한 날로 적습니다
+  if (!lost) try { setState((await api('backed', { group: g.id })).state); } catch { /* 날짜를 적지 못해도 파일은 받았습니다 */ }
+  return { count, lost };
+}
 export async function backupTab(g) {
   const [now, { versions }] = await Promise.all([load(g), api('versions', { group: g.id })]);
   const say = el('p', { role: 'status', class: 'hint' }), has = now.at > 0;
@@ -18,19 +36,8 @@ export async function backupTab(g) {
   const replace = () => !has || confirm(`${g.name}의 지금 내용을 모두 바꿀까요? 지금 내용은 '이전 내용'에 남습니다.`);
 
   const download = run(async () => {
-    const ids = [...usedImages(now.data)], photos = {};
-    for (let i = 0; i < ids.length; i += 2) {
-      say.textContent = `사진을 담는 중입니다. ${i} / ${ids.length}`;
-      const part = ids.slice(i, i + 2), [big, small] = await Promise.all([api('photos', { ids: part }), api('smalls', { ids: part })]);
-      for (const id of part) if (big.photos[id]) photos[id] = [big.photos[id], small.photos[id] || ''];
-    }
-    const fee = g.fee ? (await api('fee', { group: g.id })).data : null;
-    const t = new Date(), day = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
-    const a = el('a', { href: URL.createObjectURL(new Blob([JSON.stringify({ moim: g.id, data: now.data, photos, ...(fee ? { fee } : {}) })], { type: 'application/json' })), download: `${g.name}-백업-${day}.json` });
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-    const lost = ids.length - Object.keys(photos).length;
-    say.textContent = `백업 파일을 내려받았습니다. 사진 ${Object.keys(photos).length}장이 들어 있습니다.${lost ? ` ${lost}장은 받지 못했습니다. 다시 내려받아 주세요.` : ''}`;
+    const { count, lost } = await saveBackup(g, now.data, (t) => { say.textContent = t; });
+    say.textContent = `백업 파일을 내려받았습니다. 사진 ${count}장이 들어 있습니다.${lost ? ` ${lost}장은 받지 못했습니다. 다시 내려받아 주세요.` : ''}`;
   });
   const file = el('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: run(async (e) => {
     const f = e.target.files[0];
@@ -50,7 +57,7 @@ export async function backupTab(g) {
     done(state, '백업 파일의 내용으로 되살렸습니다.');
   }) });
   const folder = el('input', { type: 'file', webkitdirectory: true, multiple: true, hidden: true, onchange: run(async (e) => {
-    const files = [...e.target.files], inFolder = (f) => f.webkitRelativePath.split('/').slice(1).join('/').normalize('NFC');
+    const files = [...e.target.files], inFolder = (f) => f.webkitRelativePath.split('/').slice(1).join('/').normalize('NFC').replace(/^참고 자료\/처음 넣은 자료\//, '');
     e.target.value = '';
     if (!files.length) return;
     if (files[0].webkitRelativePath.split('/')[0].normalize('NFC') !== g.folder) throw new Error(`'${g.folder}' 폴더를 골라 주세요.`);
