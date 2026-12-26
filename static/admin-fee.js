@@ -1,7 +1,7 @@
 // 관리자 화면의 회비 탭: 회비 화면 열기, 총무 지정, 자료 넣기와 백업. 장부는 회비 화면(fee.html)에서 고칩니다.
-import { el, toast } from './common.js?v=9';
-import { api, route, when, working } from './admin.js?v=9';
-import { addMissing, balance, blank, clean, dayNow } from './fee-model.js?v=9';
+import { dialog, el, toast } from './common.js?v=10';
+import { api, route, when, working } from './admin.js?v=10';
+import { addMissing, balance, blank, clean, compare, dayNow, yearly } from './fee-model.js?v=10';
 
 export async function feeTab(g, info) {
   const [now, { versions }] = await Promise.all([api('fee', { group: g.id }), api('fee/versions', { group: g.id })]);
@@ -27,9 +27,31 @@ export async function feeTab(g, info) {
     }
     if (b?.fee?.v !== 1) throw new Error('회비 파일이 아닙니다.');
     if (b.moim !== g.id) throw new Error(`${g.name}의 회비 파일이 아닙니다.`);
-    if (has && !confirm(`${g.name}의 지금 회비 자료를 파일의 내용으로 모두 바꿀까요? 지금 자료는 '이전 회비'에 남습니다.`)) return;
+    if (has) { check(clean(b.fee)); return; }
     await save(b.fee, '파일에서 가져오기', '회비 자료를 넣었습니다.');
   }) });
+  // 지금 장부를 파일과 한 줄씩 견주어 보여 주고, 고른 것만 고칩니다.
+  const check = (ref) => {
+    const old = clean(now.data), items = compare(old, ref), box = el('ul', { class: 'items diff' }), totals = el('div', { class: 'scroll' }), result = el('p', { role: 'status' }), error = el('p', { class: 'm-error', role: 'alert', hidden: true });
+    const goal = yearly(ref).total, won = (v) => v.toLocaleString('ko-KR'), picks = items.map((x) => el('input', { type: 'checkbox', checked: x.on, onchange: () => draw() }));
+    const fixed = () => { const d = structuredClone(old); items.forEach((x, i) => { if (picks[i].checked) x.fix(d); }); return clean(d); };
+    const draw = () => {
+      const next = yearly(fixed()).total, line = (name, t) => el('tr', {}, [name, won(t.carry + t.income), won(t.spent), won(t.left)].map((v) => el('td', {}, v)));
+      totals.replaceChildren(el('table', { class: 'pins totals' }, el('tr', {}, ['시작부터 모두', '이월과 수입', '지출', '잔액'].map((v) => el('th', {}, v))), line('지금 장부', yearly(old).total), items.length ? line('고친 뒤', next) : null, line('파일(예전 시트)', goal)));
+      const same = ['left', 'spent', 'income', 'carry'].every((k) => next[k] === goal[k]);
+      result.textContent = !items.length ? '한 줄도 다르지 않습니다.' : same ? '고르신 대로 고치면 파일과 합계가 같습니다.' : `고친 뒤에도 잔액이 파일과 ${won(Math.abs(next.left - goal.left))}원 다릅니다. 시트를 옮긴 뒤에 새로 적은 내역이 있으면 다른 것이 맞습니다.`;
+      go.disabled = !picks.some((p) => p.checked);
+    };
+    const go = el('button', { type: 'button', class: 'm-main', onclick: async () => {
+      go.disabled = true;
+      error.hidden = true;
+      try { await working(() => save(fixed(), '파일과 맞추기', '고른 것을 고쳤습니다.')); box_.close(); } catch (err) { error.textContent = err.message; error.hidden = false; go.disabled = false; }
+    } }, '고른 것 고치기');
+    box.append(...items.map((x, i) => el('li', {}, el('label', { class: 'm-check' }, picks[i], el('span', {}, el('b', {}, x.kind), x.text)))));
+    const box_ = dialog(`${g.name} 장부와 파일 견주기`, totals, result, items.length ? el('p', { class: 'hint' }, `다른 것 ${items.length}건입니다. 두 번 적은 것은 빼고 빠진 것은 더하도록 골라 두었습니다. '장부에만'은 옮긴 뒤에 새로 적은 것일 수 있으니, 지워도 되는 것만 고르세요. 고치기 전의 장부는 '이전 회비'에 남습니다.`) : '', box, error, el('div', { class: 'm-actions' }, el('button', { type: 'button', onclick: () => box_.close() }, '닫기'), items.length ? go : ''));
+    box_.classList.add('big');
+    draw();
+  };
   const download = () => {
     const a = el('a', { href: URL.createObjectURL(new Blob([JSON.stringify({ moim: g.id, fee: now.data })], { type: 'application/json' })), download: `${g.name}-회비-백업-${dayNow()}.json` });
     a.click();
@@ -41,7 +63,7 @@ export async function feeTab(g, info) {
       el('div', { class: 'row' }, has ? el('button', { type: 'button', class: 'main', onclick: () => window.open(`${g.id}/fee.html#admin`) }, '회비 화면 열기') : el('button', { type: 'button', class: 'main', onclick: () => file.click() }, '회비 파일 넣기'),
         !has && el('button', { type: 'button', onclick: run(() => save(blank(info.users.map((u) => u.name)), '빈 장부로 시작', '빈 장부를 만들었습니다.')) }, '빈 장부로 시작')), say),
     has && el('section', { class: 'panel' }, el('h2', {}, '총무'), el('p', {}, '고른 회원은 자기 PIN으로 들어와 회비 화면에서 바로 적고 고칠 수 있습니다. 다른 회원은 보기만 합니다.'), boxes.length ? [el('div', { class: 'names' }, boxes), el('button', { type: 'button', onclick: run(async () => { await api('fee/managers', { group: g.id, ids: boxes.map((b) => b.querySelector('input')).filter((i) => i.checked).map((i) => i.value) }); route(); toast('총무를 정했습니다.'); }) }, '총무 저장')] : el('p', { class: 'hint' }, '회원을 먼저 등록해 주세요.')),
-    has && el('section', { class: 'panel' }, el('h2', {}, '회비 백업'), el('p', {}, '이름과 금액이 들어 있으니 GitHub에 올리지 마세요. 글과 사진 백업에도 회비가 함께 들어갑니다.'), el('div', { class: 'row' }, el('button', { type: 'button', onclick: download }, '회비 내려받기'), el('button', { type: 'button', onclick: () => file.click() }, '회비 파일 넣기'))),
+    has && el('section', { class: 'panel' }, el('h2', {}, '회비 백업'), el('p', {}, '이름과 금액이 들어 있으니 GitHub에 올리지 마세요. 글과 사진 백업에도 회비가 함께 들어갑니다. 회비 파일과 견주면 다른 줄을 찾아 고른 것만 고칩니다.'), el('div', { class: 'row' }, el('button', { type: 'button', onclick: download }, '회비 내려받기'), el('button', { type: 'button', onclick: () => file.click() }, '회비 파일과 견주기'))),
     has && el('section', { class: 'panel' }, el('h2', {}, '이전 회비'), el('p', {}, '고치기 전의 회비입니다. 잇달아 고칠 때는 10분에 한 번 남깁니다.'), versions.length ? el('ul', { class: 'items' }, versions.map((v) => el('li', {}, el('div', { class: 'what' }, `${when(v.at)}의 회비`), el('button', { type: 'button', onclick: run(async () => {
       if (!confirm(`${when(v.at)}의 회비로 되돌릴까요? 지금 회비도 이전 회비에 남습니다.`)) return;
       await api('fee/restore', { group: g.id, id: v.id });

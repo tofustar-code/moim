@@ -1,9 +1,9 @@
 // 회비 화면. 고사모와 사랑나라가 함께 쓰고, 모임에 따라 정산 방식이 다릅니다.
-import { $, dialog, el, toast } from './common.js?v=9';
-import { enterFee } from './member.js?v=9';
-import { dayText, toDay } from './model.js?v=9';
-import { KINDS, SUBS, addMonth, audit, balance, balanceAt, byKind, calc, clean, dayNow, duesIn, eventSum, feeAt, goneIn, guessKind, guessSub, heads, isOn, ledger, monthNow, newId, owed, paidIn, setDue, won, years } from './fee-model.js?v=9';
-import { average, stale } from './rates.js?v=9';
+import { $, dialog, el, toast } from './common.js?v=10';
+import { enterFee } from './member.js?v=10';
+import { dayText, toDay } from './model.js?v=10';
+import { KINDS, SUBS, addMonth, audit, balance, balanceAt, byKind, calc, clean, dayNow, duesIn, eventSum, feeAt, goneIn, guessKind, guessSub, heads, isOn, ledger, monthNow, newId, owed, paidIn, setDue, won, yearly, years } from './fee-model.js?v=10';
+import { average, stale } from './rates.js?v=10';
 
 const GROUP = document.documentElement.dataset.group, TRIP = GROUP === 'sarang'; // 사랑나라는 모든 정산이 여행입니다
 const NAME = document.title.replace(' 회비', ''), isTrip = (ev) => Boolean(ev) && (TRIP || Boolean(ev.trip));
@@ -154,8 +154,14 @@ function home() {
     cards.push(el('div', { class: 'card' }, el('h3', {}, '앞으로 나갈 돈'), el('p', { class: 'big-n' }, w(sum)), el('ul', { class: 'mini' }, b.plans.map((p) => planRow(p))), el('p', {}, rest >= 0 ? `모두 내고 나면 ${w(rest)}이 남습니다.` : el('b', { class: 'warn-t' }, `지금 잔액으로는 ${w(-rest)}이 모자랍니다.`))));
   }
   cards.push(el('div', { class: 'card' }, el('h3', {}, '밀린 회비'), late.length ? el('ul', { class: 'mini' }, late.map(([m, v]) => el('li', {}, el('span', {}, m.name), el('b', {}, w(v))))) : el('p', {}, '밀린 회비가 없습니다.'), el('p', { class: 'soft' }, `${+lastMonth().slice(5)}월까지 낼 회비 기준입니다.`)));
-  out.push(el('div', { class: 'cards' }, cards), el('div', { class: 'two' }, bars('수입', b.in), bars('지출', b.out)));
+  out.push(el('div', { class: 'cards' }, cards), el('div', { class: 'two' }, bars('수입', b.in), bars('지출', b.out)), byYear());
   return out;
+}
+// 예전 시트와 견주기 쉽도록 해마다의 합계와 시작부터의 합계를 함께 보여 줍니다.
+function byYear() {
+  const { list, total, plan } = yearly(d), row = (name, r) => el('tr', {}, el('th', { scope: 'row' }, name), [r.carry, r.dues, r.other, r.income, r.carry + r.income, r.spent, r.left].map((v) => el('td', {}, n(v))));
+  return el('div', { class: 'by-year' }, el('h3', {}, '해마다의 합계'), el('div', { class: 'scroll sheet' }, el('table', { class: 'grid-t' }, el('thead', {}, el('tr', {}, ['해', '이월', '회비', '그 밖 수입', '수입', '이월과 수입', '지출', '잔액'].map((t) => el('th', { scope: 'col' }, t)))), el('tbody', {}, list.map((r) => row(`${r.year}년`, r))), el('tfoot', {}, row('전체', total)))),
+    el('p', { class: 'soft' }, `단위는 원입니다. 전체의 이월은 장부를 시작할 때의 금액입니다.${plan ? ` 아직 내지 않은 예정 금액 ${w(plan)}은 지출에 넣지 않았습니다. 넣으면 지출은 모두 ${w(total.spent + plan)}입니다.` : ''}`));
 }
 function planRow(p) {
   const over = p.date < dayNow();
@@ -287,8 +293,8 @@ function quickForm() {
 function edit(id) {
   const e = d.entries.find((x) => x.id === id);
   if (!e) return;
-  const f = entryFields(e), memo = text('memo', e.memo);
-  ask('내역 고치기', [f.box, field('메모', memo)], (els) => { const next = f.read(els); if (memo.value.trim()) next.memo = memo.value.trim(); act(`${next.title} 고침`, (x) => { x.entries = x.entries.map((y) => (y.id === id ? next : y)); }); }, ['삭제', () => {
+  const f = entryFields(e), memo = text('memo', e.memo), back = pick('back', [['', '아님'], ...d.members.map((m) => [m.id, m.name])], e.back);
+  ask('내역 고치기', [f.box, field('메모', memo), e.type === 'out' ? field('잘못 들어와 돌려준 회비', back, '회원을 고르면 그 회원의 낸 회비에서 뺍니다.') : ''], (els) => { const next = f.read(els); if (next.type === 'out' && back.value) next.back = back.value; if (memo.value.trim()) next.memo = memo.value.trim(); act(`${next.title} 고침`, (x) => { x.entries = x.entries.map((y) => (y.id === id ? next : y)); }); }, ['삭제', () => {
     act(`${e.title} 삭제`, (x) => { x.entries = x.entries.filter((y) => y.id !== id); });
     toast('삭제했습니다.', '되돌리기', () => act(`${e.title} 되돌림`, (x) => { if (!x.entries.some((y) => y.id === id)) x.entries.push(e); }));
   }]);

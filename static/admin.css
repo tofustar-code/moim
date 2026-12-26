@@ -22,6 +22,7 @@ form.panel .m-field{margin-top:10px}
 
 .find,.todo{margin-bottom:16px;padding:16px 24px}.find .m-field{margin:0}.find input{max-width:360px}.found{margin-top:8px}
 .todo{border-left:6px solid #b98a1c}.todo summary{min-height:32px;font-size:18px;font-weight:700;cursor:pointer}.todo .items{margin-top:8px}.items .btn{flex:none}
+.diff li{padding:10px 0}.diff .m-check{flex:1;margin:0;align-items:flex-start}.diff b{margin-right:6px}.m-dialog .totals{font-size:15px}.totals :is(th,td){padding:6px 8px 6px 0;text-align:right;font-variant-numeric:tabular-nums}.totals :is(th,td):first-child{text-align:left}
 .tabs{display:flex;gap:28px;margin-bottom:20px;border-bottom:1px solid #d8dbde}.tabs a{display:inline-flex;align-items:center;min-height:48px;color:#5a6169;font-weight:600;text-decoration:none;border-bottom:3px solid transparent}.tabs a[aria-current]{color:#1d2125;border-color:#234b43}
 .editor{display:grid;grid-template-columns:196px minmax(0,1fr);gap:20px;align-items:start}
 .side{display:grid;gap:2px;position:sticky;top:16px}#view .side button{justify-content:space-between;border-color:transparent;background:none}#view .side button:hover{background:#eceeed}#view .side [aria-pressed=true]{background:#fff;border-color:#234b43;color:#234b43}.side span{font-weight:400;color:#5a6169}

@@ -1,10 +1,10 @@
 // 백업과 복원: 이전 내용, 사진까지 담은 백업 파일, 처음 자료 폴더
-import { $, el, toast } from './common.js?v=9';
-import { api, route, setState, when, working } from './admin.js?v=9';
-import { load } from './editor.js?v=9';
-import { normalize } from './model.js?v=9';
-import { clean } from './fee-model.js?v=9';
-import { readData, uploadPhotos, usedImages } from './upload.js?v=9';
+import { $, el, toast } from './common.js?v=10';
+import { api, route, setState, when, working } from './admin.js?v=10';
+import { load } from './editor.js?v=10';
+import { normalize } from './model.js?v=10';
+import { clean } from './fee-model.js?v=10';
+import { readData, uploadPhotos, usedImages } from './upload.js?v=10';
 
 // 글, 사진, 회비를 파일 하나로 내려받습니다. 받지 못한 사진 수를 돌려줍니다.
 export async function saveBackup(g, data, tell) {

@@ -69,14 +69,21 @@ export const isOn = (d, m, month) => month >= (m.from || d.start) && (!m.until |
 export function owed(d, m, through) {
   let need = 0;
   for (let t = d.start; t <= through; t = addMonth(t, 1)) if (isOn(d, m, t)) need += feeAt(d, t);
-  return need - sum(Object.values(d.dues).map((row) => +row[m.id] || 0));
+  // 잘못 들어와 돌려준 회비(back)는 낸 돈에서 뺍니다
+  return need - sum(Object.values(d.dues).map((row) => +row[m.id] || 0)) + sum(d.entries.filter((e) => e.type === 'out' && !e.plan && e.back === m.id).map((e) => won(d, e)));
 }
 
 // ---------- 수입과 지출 ----------
 export function won(d, e) {
   if (!e.cur) return Math.round(+e.amount || 0); // 화면에 보이는 숫자끼리 더해도 합계와 같도록 1원 단위로 맞춥니다
-  const rate = d.events.find((v) => v.id === e.event)?.rates.find((r) => r.code === e.cur)?.rate || 0;
-  return Math.round(e.amount * rate);
+  // 한 줄씩 반올림하면 합계가 몇 원 달라지므로, 같은 여행의 외화를 차례로 더해 가며 나눕니다. 줄을 모두 더하면 합계와 같습니다.
+  const rates = d.events.find((v) => v.id === e.event)?.rates || [], raw = (x) => x.amount * (rates.find((r) => r.code === x.cur)?.rate || 0);
+  let before = 0;
+  for (const x of d.entries) {
+    if (x.id === e.id) break;
+    if (x.cur && x.event === e.event && x.type === e.type && Boolean(x.plan) === Boolean(e.plan)) before += raw(x);
+  }
+  return raw(e) ? Math.round(before + raw(e)) - Math.round(before) : 0;
 }
 const byDate = (a, b) => (a.date || '').localeCompare(b.date || '');
 // 한 해의 장부. 달마다 낸 회비는 한 줄로 묶어 수입에 넣습니다.
@@ -105,16 +112,57 @@ const dueMonth = (e) => { const m = e.type === 'in' && !e.plan && /(?:^|\D)(1[0-
 export function audit(d) {
   const out = [], seen = new Map();
   for (const e of d.entries) {
-    const t = dueMonth(e), key = [e.date, e.type, (e.title || '').replace(/\s/g, ''), e.amount, e.cur || '', e.event || ''].join('|');
+    const t = dueMonth(e), small = e.type === 'in' && ['이자', '캐시백'].includes(e.kind), key = [small ? String(e.date).slice(0, 7) : e.date, e.type, small ? e.kind : (e.title || '').replace(/\s/g, ''), e.amount, e.cur || '', e.event || ''].join('|');
     if (t) out.push({ id: e.id, text: duesIn(d, t) ? `'${e.title}' 내역이 회비 표와 수입에 모두 들어 있습니다. 같은 돈이면 이 내역을 삭제하세요.` : `'${e.title}' 내역을 회원별로 나누지 않아 밀린 회비로 보입니다. 회비 표에 적은 뒤 이 내역을 삭제하세요.` });
     if (e.cur && !won(d, e)) out.push({ id: e.id, text: `'${e.title}' 내역의 환율이 없어 0원으로 셉니다.` });
     if (!/^\d{4}-\d\d/.test(e.date || '')) out.push({ id: e.id, text: `'${e.title}' 내역의 날짜가 없어 이월에 들어갑니다.` });
     else if (!e.plan && e.date.slice(0, 7) < d.start) out.push({ id: e.id, text: `'${e.title}' 내역은 장부를 시작하기 전의 날짜입니다. 처음 금액과 겹치지 않는지 확인하세요.` });
-    if (seen.has(key) && e.date.length > 7) out.push({ id: e.id, text: `'${e.title}' 내역이 같은 날 같은 금액으로 두 번 있습니다.` });
+    if (seen.has(key)) out.push({ id: e.id, text: `${String(e.date).replace(/-0?/g, '. ')}. '${e.title}' ${e.amount.toLocaleString('ko-KR')} 내역이 두 번 있습니다. 같은 돈이면 하나를 삭제하세요.` });
     seen.set(key, 1);
   }
   const gone = sum(Object.keys(d.dues).map((t) => goneIn(d, t)));
   if (gone) out.push({ text: `명단에서 지운 회원이 낸 회비 ${gone.toLocaleString('ko-KR')}원이 합계에 들어 있습니다.` });
+  return out;
+}
+// 해마다의 이월, 수입, 지출, 잔액과 시작부터의 합계
+export function yearly(d) {
+  const list = years(d).reverse().map((y) => { const b = ledger(d, y), dues = sum(b.in.filter((e) => e.dues).map((e) => e.won)); return { year: y, carry: b.carry, dues, other: b.income - dues, income: b.income, spent: b.spent, left: b.left }; });
+  const all = (k) => sum(list.map((r) => r[k]));
+  return { list, total: { carry: list[0].carry, dues: all('dues'), other: all('other'), income: all('income'), spent: all('spent'), left: list.at(-1).left }, plan: sum(d.entries.filter((e) => e.plan).map((e) => (e.type === 'out' ? won(d, e) : 0))) };
+}
+// 지금 장부(d)를 시트에서 옮긴 자료(ref)와 한 줄씩 견줍니다. on은 고치는 것이 맞아 보이는 것, fix는 고치는 방법입니다.
+export function compare(d, ref) {
+  const out = [], flat = (s) => String(s || '').replace(/\s|\(.*?\)/g, ''), mon = (e) => String(e.date || '').slice(0, 7), money = (v) => `${Math.round(v).toLocaleString('ko-KR')}원`, ym = (t) => `${+t.slice(0, 4)}년 ${+t.slice(5, 7)}월`;
+  const add = (kind, text, on, fix) => out.push({ kind, text, on, fix });
+  const say = (e) => `${ym(mon(e))} ${e.title}, ${e.type === 'in' ? '수입' : '지출'} ${e.cur ? `${e.amount.toLocaleString('ko-KR')} ${e.cur}` : money(e.amount)}${e.plan ? '(예정)' : ''}`;
+  if (d.opening !== ref.opening || d.start !== ref.start) add('다름', `장부를 시작할 때의 금액: 장부 ${ym(d.start)} ${money(d.opening)}, 파일 ${ym(ref.start)} ${money(ref.opening)}`, true, (x) => { x.opening = ref.opening; x.start = ref.start; });
+  // 회비
+  const mates = new Map(ref.members.map((r) => [r.id, d.members.find((m) => flat(m.name) === flat(r.name)) || r]));
+  for (const [id, m] of mates) if (!d.members.some((x) => x.id === m.id)) { if (d.members.some((x) => x.id === id)) throw new Error('회원 명단이 서로 달라 견줄 수 없습니다. 회비 안내에서 회원 이름을 확인해 주세요.'); add('빠짐', `회원 ${m.name}`, true, (x) => { if (!x.members.some((y) => y.id === id)) x.members.push({ ...m }); }); }
+  const want = {};
+  for (const [t, row] of Object.entries(ref.dues)) for (const [id, v] of Object.entries(row)) if (+v) (want[t] ||= {})[mates.get(id)?.id || id] = +v;
+  const nameOf = (id) => d.members.find((m) => m.id === id)?.name || ref.members.find((m) => m.id === id)?.name || '지운 회원';
+  for (const t of [...new Set([...Object.keys(d.dues), ...Object.keys(want)])].sort()) for (const id of new Set([...Object.keys(d.dues[t] || {}), ...Object.keys(want[t] || {})])) {
+    const a = paidIn(d, id, t), b = want[t]?.[id] || 0, fix = (x) => setDue(x, id, t, b);
+    if (a !== b) add(!a ? '빠짐' : !b ? '장부에만' : '다름', `${ym(t)} 회비 ${nameOf(id)}: ${!a ? money(b) : !b ? money(a) : `장부 ${money(a)}, 파일 ${money(b)}`}`, !a, fix);
+  }
+  // 수입과 지출. 꼭 같은 것부터 짝을 짓습니다.
+  const left = [...d.entries], rest = [...ref.entries], same = (a, b) => a.type === b.type && mon(a) === mon(b) && +a.amount === +b.amount && (a.cur || '') === (b.cur || '') && Boolean(a.plan) === Boolean(b.plan);
+  const pair = (test, then) => { for (const r of [...rest]) { const i = left.findIndex((e) => test(e, r)); if (i >= 0) { then(left[i], r); left.splice(i, 1); rest.splice(rest.indexOf(r), 1); } } };
+  const matched = (e, r) => {
+    if (r.back && !e.back) add('다름', `${say(e)}: 돌려준 회비로 표시(밀린 회비 계산에만 쓰입니다)`, true, (x) => { const y = x.entries.find((z) => z.id === e.id); if (y) y.back = mates.get(r.back)?.id || r.back; });
+    const ra = e.cur && d.events.find((v) => v.id === e.event)?.rates.find((z) => z.code === e.cur)?.rate || 0, rb = r.cur && ref.events.find((v) => v.id === r.event)?.rates.find((z) => z.code === r.cur)?.rate || 0;
+    if (ra !== rb) add('다름', `${say(e)}의 환율: 장부 ${ra}, 파일 ${rb}`, !ra, (x) => { const z = x.events.find((v) => v.id === e.event)?.rates; if (!z) return; const k = z.find((c) => c.code === e.cur); if (k) k.rate = rb; else z.push({ code: e.cur, rate: rb }); });
+  };
+  pair((e, r) => e.id === r.id && same(e, r), matched);
+  pair((e, r) => same(e, r) && flat(e.title) === flat(r.title), matched);
+  pair(same, matched);
+  pair((e, r) => e.type === r.type && (e.id === r.id || (flat(e.title) === flat(r.title) && mon(e) === mon(r))), (e, r) => add('다름', `장부 ${say(e)} / 파일 ${say(r)}`, false, (x) => { const y = x.entries.find((z) => z.id === e.id); if (y) { y.amount = r.amount; y.date = r.date; for (const k of ['cur', 'plan']) if (r[k]) y[k] = r[k]; else delete y[k]; } }));
+  for (const r of rest) add('빠짐', say(r), true, (x) => { if (r.event && !x.events.some((v) => v.id === r.event)) x.events.push(structuredClone(ref.events.find((v) => v.id === r.event))); x.entries.push({ ...r, id: x.entries.some((e) => e.id === r.id) ? newId() : r.id }); });
+  for (const e of left) {
+    const t = dueMonth(e), twice = ref.entries.some((r) => same(e, r) && (r.kind === e.kind || flat(r.title) === flat(e.title))) || Boolean(t && want[t]);
+    add(twice ? '두 번' : '장부에만', `${say(e)}${twice ? `. ${t ? '회비 표에도' : '같은 내역이 또'} 있습니다` : ''}`, twice, (x) => { x.entries = x.entries.filter((y) => y.id !== e.id); });
+  }
   return out;
 }
 // 빠진 기록을 지금 장부에 더합니다. 이미 있는 것은 건너뛰므로 여러 번 넣어도 두 번 더해지지 않습니다.
