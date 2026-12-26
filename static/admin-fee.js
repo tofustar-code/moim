@@ -1,7 +1,7 @@
 // 관리자 화면의 회비 탭: 회비 화면 열기, 총무 지정, 자료 넣기와 백업. 장부는 회비 화면(fee.html)에서 고칩니다.
-import { el, toast } from './common.js?v=8';
-import { api, route, when, working } from './admin.js?v=8';
-import { balance, blank, clean, dayNow } from './fee-model.js?v=8';
+import { el, toast } from './common.js?v=9';
+import { api, route, when, working } from './admin.js?v=9';
+import { addMissing, balance, blank, clean, dayNow } from './fee-model.js?v=9';
 
 export async function feeTab(g, info) {
   const [now, { versions }] = await Promise.all([api('fee', { group: g.id }), api('fee/versions', { group: g.id })]);
@@ -18,6 +18,13 @@ export async function feeTab(g, info) {
     let b;
     try { b = JSON.parse(await f.text()); } catch { b = null; }
     e.target.value = '';
+    if (b?.moim === g.id && b.more && has) { // 빠진 기록만 더하는 파일. 지금 적어 둔 것은 그대로 둡니다
+      const old = clean(now.data), r = addMissing(old, b.more), money = (v) => `${v.toLocaleString('ko-KR')}원`;
+      if (!r.dues && !r.added && !r.dropped) throw new Error('빠진 기록이 없습니다. 이미 모두 들어 있습니다.');
+      if (!confirm(`${g.name} 장부에 빠진 기록을 더할까요?\n\n회비 ${r.dues}칸, 수입과 지출 ${r.added}건을 더하고, 겹치는 내역 ${r.dropped}건을 뺍니다.\n잔액: ${money(balance(old))} → ${money(balance(r.data))}\n\n지금 자료는 '이전 회비'에 남습니다.`)) return;
+      await save(r.data, '빠진 기록 더하기', '빠진 기록을 더했습니다.');
+      return;
+    }
     if (b?.fee?.v !== 1) throw new Error('회비 파일이 아닙니다.');
     if (b.moim !== g.id) throw new Error(`${g.name}의 회비 파일이 아닙니다.`);
     if (has && !confirm(`${g.name}의 지금 회비 자료를 파일의 내용으로 모두 바꿀까요? 지금 자료는 '이전 회비'에 남습니다.`)) return;
@@ -34,7 +41,7 @@ export async function feeTab(g, info) {
       el('div', { class: 'row' }, has ? el('button', { type: 'button', class: 'main', onclick: () => window.open(`${g.id}/fee.html#admin`) }, '회비 화면 열기') : el('button', { type: 'button', class: 'main', onclick: () => file.click() }, '회비 파일 넣기'),
         !has && el('button', { type: 'button', onclick: run(() => save(blank(info.users.map((u) => u.name)), '빈 장부로 시작', '빈 장부를 만들었습니다.')) }, '빈 장부로 시작')), say),
     has && el('section', { class: 'panel' }, el('h2', {}, '총무'), el('p', {}, '고른 회원은 자기 PIN으로 들어와 회비 화면에서 바로 적고 고칠 수 있습니다. 다른 회원은 보기만 합니다.'), boxes.length ? [el('div', { class: 'names' }, boxes), el('button', { type: 'button', onclick: run(async () => { await api('fee/managers', { group: g.id, ids: boxes.map((b) => b.querySelector('input')).filter((i) => i.checked).map((i) => i.value) }); route(); toast('총무를 정했습니다.'); }) }, '총무 저장')] : el('p', { class: 'hint' }, '회원을 먼저 등록해 주세요.')),
-    has && el('section', { class: 'panel' }, el('h2', {}, '회비 백업'), el('p', {}, '이름과 금액이 들어 있으니 GitHub에 올리지 마세요. 글과 사진 백업에도 회비가 함께 들어갑니다.'), el('div', { class: 'row' }, el('button', { type: 'button', onclick: download }, '회비 내려받기'), el('button', { type: 'button', onclick: () => file.click() }, '회비 파일로 바꾸기'))),
+    has && el('section', { class: 'panel' }, el('h2', {}, '회비 백업'), el('p', {}, '이름과 금액이 들어 있으니 GitHub에 올리지 마세요. 글과 사진 백업에도 회비가 함께 들어갑니다.'), el('div', { class: 'row' }, el('button', { type: 'button', onclick: download }, '회비 내려받기'), el('button', { type: 'button', onclick: () => file.click() }, '회비 파일 넣기'))),
     has && el('section', { class: 'panel' }, el('h2', {}, '이전 회비'), el('p', {}, '고치기 전의 회비입니다. 잇달아 고칠 때는 10분에 한 번 남깁니다.'), versions.length ? el('ul', { class: 'items' }, versions.map((v) => el('li', {}, el('div', { class: 'what' }, `${when(v.at)}의 회비`), el('button', { type: 'button', onclick: run(async () => {
       if (!confirm(`${when(v.at)}의 회비로 되돌릴까요? 지금 회비도 이전 회비에 남습니다.`)) return;
       await api('fee/restore', { group: g.id, id: v.id });

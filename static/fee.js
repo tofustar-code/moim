@@ -1,9 +1,9 @@
 // 회비 화면. 고사모와 사랑나라가 함께 쓰고, 모임에 따라 정산 방식이 다릅니다.
-import { $, dialog, el, toast } from './common.js?v=8';
-import { enterFee } from './member.js?v=8';
-import { dayText, toDay } from './model.js?v=8';
-import { KINDS, SUBS, addMonth, balance, balanceAt, byKind, calc, clean, dayNow, duesIn, eventSum, feeAt, guessKind, guessSub, heads, isOn, ledger, monthNow, newId, owed, paidIn, setDue, won, years } from './fee-model.js?v=8';
-import { average, stale } from './rates.js?v=8';
+import { $, dialog, el, toast } from './common.js?v=9';
+import { enterFee } from './member.js?v=9';
+import { dayText, toDay } from './model.js?v=9';
+import { KINDS, SUBS, addMonth, audit, balance, balanceAt, byKind, calc, clean, dayNow, duesIn, eventSum, feeAt, goneIn, guessKind, guessSub, heads, isOn, ledger, monthNow, newId, owed, paidIn, setDue, won, years } from './fee-model.js?v=9';
+import { average, stale } from './rates.js?v=9';
 
 const GROUP = document.documentElement.dataset.group, TRIP = GROUP === 'sarang'; // 사랑나라는 모든 정산이 여행입니다
 const NAME = document.title.replace(' 회비', ''), isTrip = (ev) => Boolean(ev) && (TRIP || Boolean(ev.trip));
@@ -129,10 +129,20 @@ const lateList = () => d.members.filter((m) => isOn(d, m, monthNow()) || owed(d,
 const same = (a, b) => a.replace(/\s|\(.*?\)/g, '') === b.replace(/\s|\(.*?\)/g, '');
 const mine = () => (me.id ? d.members.find((m) => same(m.name, me.name)) : null);
 function dueWord(v) { return v > 0 ? `${w(v)} 밀림` : v < 0 ? `${w(-v)} 미리 냄` : '밀린 회비 없음'; }
+// 총괄과 수입·지출이 같은 숫자를 보이도록 한곳에서 그립니다. 수입에는 이월을 넣지 않습니다.
+function sums(b) {
+  const now = year === new Date().getFullYear(), later = now ? balance(d) - b.left : 0;
+  return [el('dl', { class: 'sums' }, [['지난해에서 이월', b.carry], ['수입', b.income, '+'], ['지출', b.spent, '−'], [now ? '지금 잔액' : '남은 돈', b.left, '=']].map(([k, v, sign]) => el('div', { 'data-sign': sign }, el('dt', {}, k), el('dd', {}, w(v))))),
+    el('p', { class: 'soft' }, `이월과 수입을 더하면 ${w(b.carry + b.income)}입니다.`, later ? ` 내년 날짜로 적은 ${w(Math.abs(later))}${later > 0 ? '이 더 있어' : '을 빼고 있어'} 맨 위 장부 잔액과 다릅니다.` : '')];
+}
+function checks() {
+  const list = can ? audit(d) : [];
+  return list.length ? el('div', { class: 'plans' }, el('h3', {}, `장부에서 확인할 것 ${list.length}건`), el('ul', { class: 'mini' }, list.map((x) => el('li', {}, el('span', {}, x.text), x.id ? btn('고치기', () => edit(x.id)) : '')))) : '';
+}
 function home() {
-  const b = ledger(d, year), my = mine(), late = lateList().filter(([, v]) => v > 0), now = year === new Date().getFullYear();
+  const b = ledger(d, year), my = mine(), late = lateList().filter(([, v]) => v > 0);
   const out = [el('div', { class: 'head' }, el('h2', {}, `${year}년 총괄`), el('div', { class: 'acts' }, btn('결산 글 복사', copyText), btn('인쇄', () => print()))),
-    el('dl', { class: 'sums' }, [['지난해에서 이월', b.carry], ['수입', b.income, '+'], ['지출', b.spent, '−'], [now ? '지금 잔액' : '남은 돈', b.left, '=']].map(([k, v, sign]) => el('div', { 'data-sign': sign }, el('dt', {}, k), el('dd', {}, w(v)))))];
+    sums(b), checks()];
   const cards = [];
   if (my) cards.push(el('div', { class: 'card' }, el('h3', {}, '내 회비'), el('p', { class: 'big-n' }, w(Array.from({ length: 12 }, (_, i) => paidIn(d, my.id, `${year}-${String(i + 1).padStart(2, '0')}`)).reduce((x, y) => x + y, 0))), el('p', {}, `${year}년에 낸 회비. ${dueWord(owed(d, my, lastMonth()))}.`)));
   if (d.bank || can) {
@@ -183,6 +193,7 @@ function dues() {
     el('p', { class: 'soft' }, `한 달 회비는 ${w(feeAt(d, now))}입니다. 표의 숫자는 만 원 단위이고, 돈을 낸 달에 적습니다.${can ? ' 빈칸을 누르면 한 달 치가 들어가고, 적힌 칸을 누르면 금액을 고칩니다.' : ''}`),
     el('div', { class: 'scroll sheet' }, el('table', { class: 'grid-t' }, el('thead', {}, el('tr', {}, el('th', { scope: 'col' }, '회원'), months.map((t) => el('th', { scope: 'col', class: t === now ? 'now' : '' }, `${+t.slice(5)}월`)), el('th', { scope: 'col' }, '계'), el('th', { scope: 'col' }, '밀린 회비'))),
       el('tbody', {}, list.map((m) => { const o = owed(d, m, lastMonth()), mineRow = mine() === m; return el('tr', { class: mineRow ? 'mine' : '' }, el('th', { scope: 'row' }, m.name), months.map((t) => cell(m, t)), el('td', {}, man(months.reduce((s, t) => s + paidIn(d, m.id, t), 0))), el('td', { class: o > 0 ? 'late' : 'soft' }, o > 0 ? man(o) : o < 0 ? `+${man(-o)}` : '없음')); })),
+      months.some((t) => goneIn(d, t)) ? el('tbody', {}, el('tr', {}, el('th', { scope: 'row' }, '지운 회원'), months.map((t) => el('td', {}, goneIn(d, t) ? man(goneIn(d, t)) : '')), el('td', {}, man(months.reduce((s, t) => s + goneIn(d, t), 0))), el('td'))) : '',
       el('tfoot', {}, el('tr', {}, el('th', { scope: 'row' }, '계'), months.map((t) => el('td', {}, duesIn(d, t) ? man(duesIn(d, t)) : '')), el('td', {}, man(total)), el('td'))))),
     el('p', { class: 'soft' }, `밀린 회비는 ${d.start.replace('-', '년 ').replace(/ 0?/, ' ')}월부터 지난달까지 낼 돈에서 낸 돈을 모두 뺀 것입니다. +는 미리 낸 돈입니다.`)];
 }
@@ -285,7 +296,7 @@ function edit(id) {
 const abroad = (e) => (e.cur ? `${n(e.amount)} ${curName(e.cur)}` : '');
 function line(e) {
   const in_ = [el('time', {}, day(e.date)), el('span', {}, el('b', {}, e.title, e.count ? ` (${e.count}명)` : ''), el('small', {}, [e.kind, abroad(e), e.memo].filter(Boolean).join(', '))), el('strong', {}, n(e.won))];
-  return el('li', {}, can && !e.dues && !e.first ? el('button', { type: 'button', class: 'line', 'aria-label': `${e.title} 고치기`, onclick: () => edit(e.id) }, in_) : e.dues && can ? el('button', { type: 'button', class: 'line', onclick: () => go('dues') }, in_) : el('div', { class: 'line' }, in_));
+  return el('li', {}, can && !e.dues ? el('button', { type: 'button', class: 'line', 'aria-label': `${e.title} 고치기`, onclick: () => edit(e.id) }, in_) : e.dues && can ? el('button', { type: 'button', class: 'line', onclick: () => go('dues') }, in_) : el('div', { class: 'line' }, in_));
 }
 // 같은 여행이나 모임의 지출은 한 줄로 접어 둡니다.
 function lines(list) {
@@ -301,10 +312,10 @@ function lines(list) {
   return out;
 }
 function book() {
-  const b = ledger(d, year), side = (title, list, total, first) => el('div', {}, el('div', { class: 'side-h' }, el('h3', {}, title), el('strong', {}, w(total))), el('ul', { class: 'lines' }, first, lines(list)), list.length || first ? '' : el('p', { class: 'soft' }, '아직 없습니다.'));
-  return [can ? [el('h2', {}, '장부에 넣기'), quickForm()] : '', el('div', { class: 'head' }, el('h2', {}, `${year}년 수입과 지출`), el('p', { class: 'left-n' }, `잔액 ${w(b.left)}`)),
+  const b = ledger(d, year), side = (title, list, total) => el('div', {}, el('div', { class: 'side-h' }, el('h3', {}, title), el('strong', {}, w(total))), el('ul', { class: 'lines' }, lines(list)), list.length ? '' : el('p', { class: 'soft' }, '아직 없습니다.'));
+  return [can ? [el('h2', {}, '장부에 넣기'), quickForm()] : '', el('div', { class: 'head' }, el('h2', {}, `${year}년 수입과 지출`)), sums(b), checks(),
     b.plans.length ? el('div', { class: 'plans' }, el('h3', {}, '예정'), el('ul', { class: 'mini' }, b.plans.map((p) => { const li = planRow(p); if (can) li.append(btn('고치기', () => edit(p.id))); return li; }))) : '',
-    el('div', { class: 'two' }, side('수입', b.in, b.carry + b.income, line({ first: true, date: `${year}-01-01`, title: '지난해에서 이월', kind: '이월', won: b.carry })), side('지출', b.out, b.spent))].flat();
+    el('div', { class: 'two' }, side('수입', b.in, b.income), side('지출', b.out, b.spent))].flat();
 }
 
 // ---------- 여행과 모임 정산 ----------

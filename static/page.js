@@ -1,9 +1,9 @@
 // 회원 화면. 모든 모임이 이 파일 하나를 함께 쓰고, 내용은 관리자 화면에서 고칩니다.
-import { $, el, esc, link, toast } from './common.js?v=8';
-import { named } from './named.js?v=8';
-import { SECTIONS } from './groups.js?v=8';
-import { enter, photoUrl, sendRsvp, watchPhotos } from './member.js?v=8';
-import { asDate, dayText, isFull, newest, today, posCss, sortLinks } from './model.js?v=8';
+import { $, el, esc, link, toast } from './common.js?v=9';
+import { named } from './named.js?v=9';
+import { SECTIONS } from './groups.js?v=9';
+import { enter, photoUrl, sendRsvp, watchPhotos } from './member.js?v=9';
+import { FEE_GROUPS, asDate, dayText, isFull, newest, today, posCss, sortLinks } from './model.js?v=9';
 
 const out = 'target="_blank" rel="noopener noreferrer"', DAY = 864e5, FIRST_PHOTOS = 12, FIRST_YEARS = 4;
 const pic = (id, alt = '', full = false, pos = '') => `<img ${pos ? `data-pos="${esc(pos)}"` : ''} data-photo="${esc(id)}" ${full ? `data-full="${full}"` : ''} alt="${esc(alt)}" decoding="async">`;
@@ -142,6 +142,7 @@ const make = { schedule, notices, links: linksHtml, photos, records, pages };
 const nameOf = (s) => s.title || SECTIONS[s.id];
 function draw(next) {
   if (next) ({ data, me, rsvp, preview, fee } = next);
+  fee ||= FEE_GROUPS.includes(document.documentElement.dataset.group);
   const parts = data.sections.filter((s) => !s.hidden).map((s) => [s, make[s.id]()]).filter(([, html]) => html);
   const root = document.documentElement.style;
   if (/^#[0-9a-f]{6}$/i.test(data.cover.color || '')) root.setProperty('--main', data.cover.color); else root.removeProperty('--main');

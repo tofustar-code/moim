@@ -61,7 +61,7 @@ export const paidIn = (d, id, month) => +(d.dues[month]?.[id]) || 0;
 export const duesIn = (d, month) => sum(Object.values(d.dues[month] || {}).map(Number));
 export function setDue(d, id, month, amount) {
   const row = (d.dues[month] ||= {});
-  if (amount) row[id] = amount; else delete row[id];
+  if (Math.round(amount)) row[id] = Math.round(amount); else delete row[id];
   if (!Object.keys(row).length) delete d.dues[month];
 }
 export const isOn = (d, m, month) => month >= (m.from || d.start) && (!m.until || month <= m.until);
@@ -74,7 +74,7 @@ export function owed(d, m, through) {
 
 // ---------- 수입과 지출 ----------
 export function won(d, e) {
-  if (!e.cur) return +e.amount || 0;
+  if (!e.cur) return Math.round(+e.amount || 0); // 화면에 보이는 숫자끼리 더해도 합계와 같도록 1원 단위로 맞춥니다
   const rate = d.events.find((v) => v.id === e.event)?.rates.find((r) => r.code === e.cur)?.rate || 0;
   return Math.round(e.amount * rate);
 }
@@ -97,6 +97,44 @@ export function ledger(d, year) {
   return { carry, in: list.in.sort(byDate), out: list.out.sort(byDate), plans: plans.sort(byDate), income, spent, left: carry + income - spent };
 }
 export const balance = (d) => ledger(d, 9999).carry;
+// 명단에서 지운 회원이 낸 회비도 합계에는 들어 있으므로 표에 따로 보여 줍니다.
+export const goneIn = (d, month) => sum(Object.entries(d.dues[month] || {}).filter(([id]) => !d.members.some((m) => m.id === id)).map(([, v]) => +v || 0));
+// 'N월 회비'라고 수입에 적은 내역이면 그 달을 돌려줍니다. 회비 표에도 적으면 두 번 더해집니다.
+const dueMonth = (e) => { const m = e.type === 'in' && !e.plan && /(?:^|\D)(1[0-2]|[1-9])월\s*(?:분\s*)?회비/.exec(e.title || ''); return m ? `${String(e.date).slice(0, 4)}-${pad(m[1])}` : ''; };
+// 합계가 틀어질 수 있는 내역을 찾습니다. id가 있으면 그 내역을 고치면 됩니다.
+export function audit(d) {
+  const out = [], seen = new Map();
+  for (const e of d.entries) {
+    const t = dueMonth(e), key = [e.date, e.type, (e.title || '').replace(/\s/g, ''), e.amount, e.cur || '', e.event || ''].join('|');
+    if (t) out.push({ id: e.id, text: duesIn(d, t) ? `'${e.title}' 내역이 회비 표와 수입에 모두 들어 있습니다. 같은 돈이면 이 내역을 삭제하세요.` : `'${e.title}' 내역을 회원별로 나누지 않아 밀린 회비로 보입니다. 회비 표에 적은 뒤 이 내역을 삭제하세요.` });
+    if (e.cur && !won(d, e)) out.push({ id: e.id, text: `'${e.title}' 내역의 환율이 없어 0원으로 셉니다.` });
+    if (!/^\d{4}-\d\d/.test(e.date || '')) out.push({ id: e.id, text: `'${e.title}' 내역의 날짜가 없어 이월에 들어갑니다.` });
+    else if (!e.plan && e.date.slice(0, 7) < d.start) out.push({ id: e.id, text: `'${e.title}' 내역은 장부를 시작하기 전의 날짜입니다. 처음 금액과 겹치지 않는지 확인하세요.` });
+    if (seen.has(key) && e.date.length > 7) out.push({ id: e.id, text: `'${e.title}' 내역이 같은 날 같은 금액으로 두 번 있습니다.` });
+    seen.set(key, 1);
+  }
+  const gone = sum(Object.keys(d.dues).map((t) => goneIn(d, t)));
+  if (gone) out.push({ text: `명단에서 지운 회원이 낸 회비 ${gone.toLocaleString('ko-KR')}원이 합계에 들어 있습니다.` });
+  return out;
+}
+// 빠진 기록을 지금 장부에 더합니다. 이미 있는 것은 건너뛰므로 여러 번 넣어도 두 번 더해지지 않습니다.
+export function addMissing(old, more) {
+  const d = structuredClone(old), flat = (s) => String(s || '').replace(/\s/g, ''), filled = new Set();
+  let dues = 0, added = 0, skipped = 0;
+  for (const [month, row] of Object.entries(more.dues || {})) for (const [name, amount] of Object.entries(row)) {
+    const m = d.members.find((x) => flat(x.name) === flat(name));
+    if (!m) throw new Error('회원 명단이 달라 넣을 수 없습니다. 회비 안내에서 회원 이름을 확인해 주세요.');
+    if (!paidIn(d, m.id, month)) { setDue(d, m.id, month, amount); dues++; } else skipped++;
+    filled.add(month);
+  }
+  const twice = d.entries.filter((e) => filled.has(dueMonth(e)));
+  d.entries = d.entries.filter((e) => !twice.includes(e));
+  for (const e of more.entries || []) {
+    if (d.entries.some((x) => x.type === e.type && x.kind === e.kind && +x.amount === e.amount && String(x.date).slice(0, 7) === e.date.slice(0, 7))) skipped++;
+    else { d.entries.push({ id: newId(), ...e }); added++; }
+  }
+  return { data: d, dues, added, skipped, dropped: twice.length };
+}
 // 그날까지의 장부 잔액. 통장과 맞춰 볼 때 씁니다.
 export function balanceAt(d, day) {
   const dues = sum(Object.keys(d.dues).filter((m) => m <= day).map((m) => duesIn(d, m)));
