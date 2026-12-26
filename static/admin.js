@@ -1,10 +1,11 @@
 // 모임 관리: 첫 화면, 회원, 백업. 게시물 편집은 editor.js에 있습니다.
-import { $, ask, dialog, el, toast } from './common.js?v=10';
-import { GROUPS } from './groups.js?v=10';
-import { photoLoader } from './photos.js?v=10';
-import { contentTab, load } from './editor.js?v=10';
-import { backupTab, saveBackup } from './backup.js?v=10';
-import { feeTab } from './admin-fee.js?v=10';
+import { $, ask, dialog, el, toast } from './common.js?v=12';
+import { GROUPS } from './groups.js?v=12';
+import { photoLoader } from './photos.js?v=12';
+import { contentTab, load } from './editor.js?v=12';
+import { backupTab, saveBackup } from './backup.js?v=12';
+import { qrSvg } from './qr.js?v=12';
+import { feeTab } from './admin-fee.js?v=12';
 
 const KEY = 'moim-admin', TABS = [['content', '내용 편집'], ['members', '회원'], ['backup', '백업과 복원']];
 let state = null, turn = 0;
@@ -80,7 +81,7 @@ const oldServer = () => el('p', { class: 'warn' }, '구글 서버 코드가 예�
 // ---------- 첫 화면 ----------
 function home() {
   const go = (href, label, props = {}) => el('a', { class: 'btn', href, ...props }, label), outside = { target: '_blank', rel: 'noopener noreferrer' };
-  const now = state.version >= 5;
+  const now = state.version >= 6;
   $('#view').replaceChildren(el('div', { class: 'title' }, el('h1', {}, '모임 고르기'), el('div', { class: 'row' }, now && el('button', { type: 'button', onclick: orderForm }, '순서 바꾸기'), now && el('button', { type: 'button', onclick: backupAll }, '모든 모임 백업'))), ...(now ? [] : [oldServer()]), finder(), todo(), el('ul', { class: 'groups' }, known().map((g) => {
     if (g.admin) return el('li', {}, el('h2', {}, g.name), el('p', {}, '회원과 게시물을 전용 관리자 화면에서 관리합니다. 비밀번호가 따로 있습니다.'), el('div', { class: 'row' }, go(g.admin, '관리자 화면 열기', { ...outside, class: 'btn main' }), go(g.page, '홈페이지', outside)));
     const s = infoOf(g) || { users: [] };
@@ -118,7 +119,7 @@ function todo() {
       expired && ['members', `임시 PIN 기간이 지난 회원 ${expired}명. PIN을 새로 발급해 주세요.`],
       wait && ['members', `아직 처음 로그인하지 않은 회원 ${wait}명`],
       g.fee && s.feeAt > 0 && !s.managers && s.users.length > 0 && ['fee', '회비를 적을 총무를 정하지 않았습니다.'],
-      state.version >= 5 && s.at && (!s.backup || days >= BACKUP_DAYS) && ['backup', s.backup ? `백업한 지 ${days}일 지났습니다.` : '백업을 받은 기록이 없습니다.'],
+      state.version >= 6 && s.at && (!s.backup || days >= BACKUP_DAYS) && ['backup', s.backup ? `백업한 지 ${days}일 지났습니다.` : '백업을 받은 기록이 없습니다.'],
     ].filter(Boolean).map(([tab, text]) => el('li', {}, el('div', { class: 'what' }, el('b', {}, g.name), el('small', {}, text)), el('a', { class: 'btn', href: `#${g.id}/${tab}`, 'aria-label': `${g.name} ${TAB_NAMES[tab]} 열기` }, '열기')));
   });
   return list.length ? el('details', { class: 'panel todo', open: list.length <= 5 }, el('summary', {}, `챙길 일 ${list.length}가지`), el('ul', { class: 'items' }, list)) : '';
@@ -186,6 +187,14 @@ function membersTab(g, info) {
     button.disabled = true;
     try { const r = await working(() => api('add', { group: g.id, names: form.names.value.split('\n') })); redo(r.state); pins(g, r.issued); } catch (err) { toast(err.message); button.disabled = false; }
   } }, el('h2', {}, '회원 등록'), el('label', { class: 'm-field' }, el('span', {}, '성명을 한 줄에 한 명씩 적어 주세요.'), el('textarea', { name: 'names', rows: 3, required: true })), el('button', { class: 'main' }, '등록하고 임시 PIN 받기'));
+  // 여러 회원을 골라 PIN을 한꺼번에 새로 발급합니다. 중지한 회원은 고를 수 없습니다.
+  const boxes = new Map(info.users.map((u) => [u.id, el('input', { type: 'checkbox', disabled: !u.active, 'aria-label': `${u.name} 고르기`, onchange: () => count() })]));
+  const chosen = () => info.users.filter((u) => boxes.get(u.id).checked), able = info.users.filter((u) => u.active), fresh = able.filter((u) => u.waiting || u.expired);
+  const pickOnly = (test) => { info.users.forEach((u) => { boxes.get(u.id).checked = u.active && test(u); }); count(); };
+  const go = el('button', { type: 'button', class: 'main', onclick: () => reissue(g, chosen()) }), all = el('button', { type: 'button', onclick: () => { const full = chosen().length === able.length; pickOnly(() => !full); } });
+  const count = () => { const k = chosen().length; go.textContent = k ? `${k}명 PIN 재발급` : 'PIN 재발급'; go.disabled = !k; all.textContent = k && k === able.length ? '모두 풀기' : '모두 고르기'; };
+  count();
+  const bar = able.length ? el('div', { class: 'bulk' }, el('p', { class: 'hint' }, '회원을 골라 PIN을 한꺼번에 재발급하고, 가입 안내를 출력하거나 복사합니다.'), el('div', { class: 'row' }, all, fresh.length > 0 && fresh.length < able.length && el('button', { type: 'button', onclick: () => pickOnly((u) => fresh.includes(u)) }, `아직 로그인하지 않은 ${fresh.length}명 고르기`), go)) : '';
   const list = el('ul', { class: 'items' }, info.users.map((u) => {
     const act = (label, action, question) => el('button', { type: 'button', onclick: async (e) => {
       if (question && !confirm(question)) return;
@@ -193,22 +202,59 @@ function membersTab(g, info) {
       try { const r = await working(() => api('user', { id: u.id, action })); redo(r.state); if (r.issued.length) pins(g, r.issued); else toast('처리했습니다.'); } catch (err) { toast(err.message); e.target.disabled = false; }
     } }, label);
     const text = [!u.active ? '중지됨' : u.expired ? '임시 PIN 기간 지남' : u.waiting ? '첫 로그인 전' : '사용 중', u.locked && '잠김', u.lastLogin && `마지막 로그인 ${when(u.lastLogin)}`, u.devices && `접속 기기 ${u.devices}대`];
-    return el('li', {}, el('div', { class: 'what' }, el('b', {}, u.name), el('small', {}, text.filter(Boolean).join(', '))), el('div', { class: 'row' },
+    return el('li', {}, el('label', { class: 'what choose' }, boxes.get(u.id), el('span', {}, el('b', {}, u.name), el('small', {}, text.filter(Boolean).join(', ')))), el('div', { class: 'row' },
       u.locked && act('잠금 해제', 'unlock'), act('PIN 새로 발급', 'reset', `${u.name} 님의 PIN을 새로 발급할까요? 쓰던 PIN과 자동 접속은 해제됩니다.`),
       u.devices > 0 && act('기기 로그아웃', 'logout'), u.active ? act('중지', 'suspend', `${u.name} 님의 접속을 막을까요?`) : act('다시 사용', 'activate'),
       act('삭제', 'delete', `${u.name} 님을 삭제할까요? 되돌릴 수 없습니다.`)));
   }));
-  return [form, el('section', { class: 'panel' }, el('h2', {}, `회원 ${info.users.length}명`), info.users.length ? list : el('p', { class: 'hint' }, '등록한 회원이 없습니다.'))];
+  return [form, el('section', { class: 'panel' }, el('h2', {}, `회원 ${info.users.length}명`), bar, info.users.length ? list : el('p', { class: 'hint' }, '등록한 회원이 없습니다.'))];
 }
-function pins(g, list) {
-  const copy = (p) => el('button', { type: 'button', onclick: async (e) => {
-    const text = `[${g.name}] 회원 페이지 안내\n${addressOf(g)}\n성명: ${p.name}\n임시 PIN: ${p.pin}\n14일 안에 처음 로그인하면서 나만의 PIN을 정해 주세요.`;
-    try { await navigator.clipboard.writeText(text); e.target.textContent = '복사했습니다'; } catch { prompt('아래 글을 복사해 주세요.', text); }
-  } }, '안내 글 복사');
-  const d = dialog('임시 PIN', el('p', {}, '이 창을 닫으면 다시 볼 수 없습니다. 안내 글을 복사해 회원 본인에게만 보내 주세요.'),
-    el('table', { class: 'pins' }, list.map((p) => el('tr', {}, el('td', {}, p.name), el('td', { class: 'num' }, p.pin), el('td', {}, copy(p))))),
+// 한 명씩 차례로 발급합니다. 도중에 끊겨도 이미 발급한 PIN은 꼭 보여 줍니다.
+async function reissue(g, users) {
+  const using = users.filter((u) => !u.waiting && !u.expired).length;
+  if (!confirm(`${users.map((u) => u.name).join(', ')}\n\n${users.length}명의 PIN을 새로 발급할까요?${using ? ` 지금 사용 중인 ${using}명은 쓰던 PIN과 자동 접속이 해제됩니다.` : ''}`)) return;
+  const say = el('p', { role: 'status' }), wait = dialog('PIN 재발급', say, el('p', { class: 'hint' }, '끝날 때까지 이 화면을 닫지 마세요.')), issued = [], bad = [], keep = (e) => e.preventDefault();
+  wait.addEventListener('cancel', keep);
+  addEventListener('beforeunload', keep);
+  try {
+    for (const [i, u] of users.entries()) {
+      say.textContent = `${i + 1} / ${users.length}명째 발급하는 중입니다.`;
+      try { const r = await working(() => api('user', { id: u.id, action: 'reset' })); setState(r.state); issued.push(...r.issued); } catch (err) {
+        bad.push(u.name);
+        if (err.status === 401) { bad.push(...users.slice(i + 1).map((x) => x.name)); break; }
+      }
+    }
+  } finally { removeEventListener('beforeunload', keep); wait.close(); }
+  if (sessionStorage.getItem(KEY)) route();
+  if (issued.length) pins(g, issued, bad); else toast('PIN을 발급하지 못했습니다. 잠시 뒤 다시 해 주세요.');
+}
+const lastDay = () => new Date(Date.now() + 13 * 864e5).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' }); // 임시 PIN은 발급한 때부터 14일이라 하루 여유를 둡니다
+const guide = (g, p) => `[${g.name}] 회원 페이지 안내\n${addressOf(g)}\n성명: ${p.name}\n임시 PIN: ${p.pin}\n${lastDay()}까지 처음 로그인하면서 나만의 PIN을 정해 주세요.`;
+function pins(g, list, bad = []) {
+  const copy = (label, text) => el('button', { type: 'button', onclick: async (e) => {
+    try { await navigator.clipboard.writeText(text); e.target.textContent = '복사했습니다'; setTimeout(() => { e.target.textContent = label; }, 2000); } catch { prompt('아래 글을 복사해 주세요.', text); }
+  } }, label);
+  const open = `[${g.name}] 회원 페이지 안내\n${addressOf(g)}\n성명과 임시 PIN으로 들어온 뒤 나만의 PIN을 정해 주세요. 임시 PIN은 한 분씩 따로 보내 드립니다. ${lastDay()}까지 처음 로그인해 주세요.`;
+  const d = dialog(`임시 PIN ${list.length}명`, el('p', {}, '이 창을 닫으면 다시 볼 수 없습니다. PIN이 든 글은 회원 본인에게만 보내 주세요.'),
+    bad.length ? el('p', { class: 'warn' }, `발급하지 못했거나 결과를 받지 못한 회원: ${bad.join(', ')}. 이 회원만 골라 다시 발급해 주세요.`) : '',
+    el('div', { class: 'row bulk-out' }, el('button', { type: 'button', onclick: () => printGuide(g, list) }, '가입 안내 출력'), copy('전체 안내 글 복사', list.map((p) => guide(g, p)).join('\n\n----------\n\n')), copy('단체방 글 복사(PIN 없음)', open)),
+    el('table', { class: 'pins' }, list.map((p) => el('tr', {}, el('td', {}, p.name), el('td', { class: 'num' }, p.pin), el('td', {}, copy('안내 글 복사', guide(g, p)))))),
     el('div', { class: 'm-actions' }, el('button', { type: 'button', class: 'm-main', onclick: () => { if (confirm('임시 PIN을 모두 전했나요? 닫으면 다시 볼 수 없습니다.')) d.close(); } }, '닫기')));
+  d.classList.add('big');
   d.addEventListener('cancel', (e) => e.preventDefault());
+  d.addEventListener('close', () => $('.guide-print')?.remove());
+}
+// A4 한 장에 네 명씩 찍어 잘라서 나누어 줍니다.
+function printGuide(g, list) {
+  $('.guide-print')?.remove();
+  document.body.append(el('div', { class: 'guide-print' }, list.map((p) => {
+    const code = el('div', { class: 'qr' });
+    code.innerHTML = qrSvg(addressOf(g));
+    return el('section', {}, el('h2', {}, `${g.name} 회원 페이지`), el('div', { class: 'g-top' }, el('dl', {}, el('dt', {}, '성명'), el('dd', {}, p.name), el('dt', {}, '임시 PIN'), el('dd', { class: 'num' }, p.pin)), code),
+      el('ol', {}, el('li', {}, '휴대폰 카메라로 QR코드를 비추거나 아래 주소로 들어갑니다.'), el('li', {}, '성명과 임시 PIN을 넣고 들어갑니다.'), el('li', {}, '나만의 PIN 숫자 6자리를 정합니다.')),
+      el('p', { class: 'addr' }, addressOf(g)), el('p', {}, `${lastDay()}까지 처음 로그인해 주세요. PIN은 다른 사람에게 알려 주지 마세요.`));
+  })));
+  print();
 }
 
 // ---------- 접속 기록, 로그인 ----------

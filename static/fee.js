@@ -1,9 +1,9 @@
 // 회비 화면. 고사모와 사랑나라가 함께 쓰고, 모임에 따라 정산 방식이 다릅니다.
-import { $, dialog, el, toast } from './common.js?v=10';
-import { enterFee } from './member.js?v=10';
-import { dayText, toDay } from './model.js?v=10';
-import { KINDS, SUBS, addMonth, audit, balance, balanceAt, byKind, calc, clean, dayNow, duesIn, eventSum, feeAt, goneIn, guessKind, guessSub, heads, isOn, ledger, monthNow, newId, owed, paidIn, setDue, won, yearly, years } from './fee-model.js?v=10';
-import { average, stale } from './rates.js?v=10';
+import { $, dialog, el, toast } from './common.js?v=12';
+import { enterFee } from './member.js?v=12';
+import { dayText, toDay } from './model.js?v=12';
+import { KINDS, SHOW, SHOW_FIRST, SUBS, addMonth, audit, balance, balanceAt, byKind, calc, clean, dayNow, duesIn, eventSum, feeAt, goneIn, guessKind, guessSub, heads, isOn, ledger, monthNow, newId, owed, paidIn, setDue, won, yearly, years } from './fee-model.js?v=12';
+import { average, stale } from './rates.js?v=12';
 
 const GROUP = document.documentElement.dataset.group, TRIP = GROUP === 'sarang'; // 사랑나라는 모든 정산이 여행입니다
 const NAME = document.title.replace(' 회비', ''), isTrip = (ev) => Boolean(ev) && (TRIP || Boolean(ev.trip));
@@ -18,8 +18,10 @@ const day = (s) => { const [y, m, d] = String(s || '').split('-').map(Number); r
 const full = (s) => dayText(s).replace(/\(.\)$/, '');
 const btn = (label, onclick, props = {}) => el('button', { type: 'button', class: 'more', onclick, ...props }, label);
 
+let sees = false, keep = null; // sees: 총무와 관리자. keep: 회원 화면을 미리 보는 동안 치워 둔 총무 자료
+const has = (k) => sees || (d.show || SHOW_FIRST).includes(k), shows = (t) => (t === 'home' ? true : t === 'show' ? sees : has(t));
 let d = null, io, at = 0, can = false, me = { name: '' }, tab = 'home', year = new Date().getFullYear();
-const TABS = [['home', '총괄'], ['dues', '회비'], ['book', '수입·지출'], ['trips', '여행'], ...(TRIP ? [] : [['events', '모임 정산']]), ['info', '회비 안내']];
+const TABS = [['home', '총괄'], ['dues', '회비'], ['book', '수입·지출'], ['trips', '여행'], ...(TRIP ? [] : [['events', '모임 정산']]), ['info', '회비 안내'], ['show', '회원 공개']];
 
 // ---------- 저장 ----------
 // 고치면 화면은 바로 바뀌고, 잠시 모았다가 한 번에 저장합니다. 다른 사람이 먼저 고쳤으면 새 자료에 다시 적용합니다.
@@ -121,7 +123,7 @@ function table(cols, list, empty) {
 function hero() {
   const now = balance(d), late = new Date();
   return el('section', { class: 'cover fee-top' }, el('div', { class: 'wrap' },
-    el('div', {}, el('h1', {}, `${NAME} 회비`), el('p', {}, `${late.getFullYear()}. ${late.getMonth() + 1}. ${late.getDate()}. 장부 잔액`), el('p', { class: 'money' }, w(now))),
+    el('div', {}, el('h1', {}, `${NAME} 회비`), has('sum') ? [el('p', {}, `${late.getFullYear()}. ${late.getMonth() + 1}. ${late.getDate()}. 장부 잔액`), el('p', { class: 'money' }, w(now))] : ''),
     el('div', { class: 'pick' }, el('label', {}, el('span', {}, '보는 해'), pick('year', years(d).map((y) => [y, `${y}년`]), year, { onchange: (e) => { year = +e.target.value; paint(); } })), can ? status : '')));
 }
 const lastMonth = () => addMonth(monthNow(), -1);
@@ -141,27 +143,28 @@ function checks() {
 }
 function home() {
   const b = ledger(d, year), my = mine(), late = lateList().filter(([, v]) => v > 0);
-  const out = [el('div', { class: 'head' }, el('h2', {}, `${year}년 총괄`), el('div', { class: 'acts' }, btn('결산 글 복사', copyText), btn('인쇄', () => print()))),
-    sums(b), checks()];
+  const out = [el('div', { class: 'head' }, el('h2', {}, `${year}년 총괄`), has('sum') ? el('div', { class: 'acts' }, btn('결산 글 복사', copyText), btn('인쇄', () => print())) : ''),
+    has('sum') ? sums(b) : '', checks()].flat();
   const cards = [];
-  if (my) cards.push(el('div', { class: 'card' }, el('h3', {}, '내 회비'), el('p', { class: 'big-n' }, w(Array.from({ length: 12 }, (_, i) => paidIn(d, my.id, `${year}-${String(i + 1).padStart(2, '0')}`)).reduce((x, y) => x + y, 0))), el('p', {}, `${year}년에 낸 회비. ${dueWord(owed(d, my, lastMonth()))}.`)));
-  if (d.bank || can) {
-    const gap = d.bank ? d.bank.amount - balanceAt(d, d.bank.date) : 0;
-    cards.push(el('div', { class: 'card' }, el('h3', {}, '통장과 맞춰 보기'), d.bank ? [el('p', { class: 'big-n' }, w(d.bank.amount)), el('p', {}, `${full(d.bank.date)} 통장 잔액. `, gap ? el('b', { class: 'warn-t' }, `그날 장부보다 ${w(Math.abs(gap))} ${gap > 0 ? '많습니다' : '적습니다'}.`) : '그날 장부와 같습니다.')] : el('p', {}, '통장 잔액을 적으면 장부와 맞는지 알려 드립니다.'), can ? btn('통장 잔액 적기', bankForm) : ''));
+  if (my && has('mine')) cards.push(el('div', { class: 'card' }, el('h3', {}, '내 회비'), el('p', { class: 'big-n' }, w(Array.from({ length: 12 }, (_, i) => paidIn(d, my.id, `${year}-${String(i + 1).padStart(2, '0')}`)).reduce((x, y) => x + y, 0))), el('p', {}, `${year}년에 낸 회비. ${dueWord(owed(d, my, lastMonth()))}.`)));
+  if (has('bank') && (d.bank || can)) {
+    const gap = d.bank && sees ? d.bank.amount - balanceAt(d, d.bank.date) : 0;
+    cards.push(el('div', { class: 'card' }, el('h3', {}, '통장과 맞춰 보기'), d.bank ? [el('p', { class: 'big-n' }, w(d.bank.amount)), el('p', {}, `${full(d.bank.date)} 통장 잔액. `, gap ? el('b', { class: 'warn-t' }, `그날 장부보다 ${w(Math.abs(gap))} ${gap > 0 ? '많습니다' : '적습니다'}.`) : sees ? '그날 장부와 같습니다.' : '')] : el('p', {}, '통장 잔액을 적으면 장부와 맞는지 알려 드립니다.'), can ? btn('통장 잔액 적기', bankForm) : ''));
   }
-  if (b.plans.length) {
+  if (b.plans.length && has('plans')) {
     const sum = b.plans.reduce((x, p) => x + (p.type === 'in' ? -p.won : p.won), 0), rest = balance(d) - sum;
-    cards.push(el('div', { class: 'card' }, el('h3', {}, '앞으로 나갈 돈'), el('p', { class: 'big-n' }, w(sum)), el('ul', { class: 'mini' }, b.plans.map((p) => planRow(p))), el('p', {}, rest >= 0 ? `모두 내고 나면 ${w(rest)}이 남습니다.` : el('b', { class: 'warn-t' }, `지금 잔액으로는 ${w(-rest)}이 모자랍니다.`))));
+    cards.push(el('div', { class: 'card' }, el('h3', {}, '앞으로 나갈 돈'), el('p', { class: 'big-n' }, w(sum)), el('ul', { class: 'mini' }, b.plans.map((p) => planRow(p))), !has('sum') ? '' : el('p', {}, rest >= 0 ? `모두 내고 나면 ${w(rest)}이 남습니다.` : el('b', { class: 'warn-t' }, `지금 잔액으로는 ${w(-rest)}이 모자랍니다.`))));
   }
-  cards.push(el('div', { class: 'card' }, el('h3', {}, '밀린 회비'), late.length ? el('ul', { class: 'mini' }, late.map(([m, v]) => el('li', {}, el('span', {}, m.name), el('b', {}, w(v))))) : el('p', {}, '밀린 회비가 없습니다.'), el('p', { class: 'soft' }, `${+lastMonth().slice(5)}월까지 낼 회비 기준입니다.`)));
-  out.push(el('div', { class: 'cards' }, cards), el('div', { class: 'two' }, bars('수입', b.in), bars('지출', b.out)), byYear());
+  if (has('late')) cards.push(el('div', { class: 'card' }, el('h3', {}, '밀린 회비'), late.length ? el('ul', { class: 'mini' }, late.map(([m, v]) => el('li', {}, el('span', {}, m.name), el('b', {}, w(v))))) : el('p', {}, '밀린 회비가 없습니다.'), el('p', { class: 'soft' }, `${+lastMonth().slice(5)}월까지 낼 회비 기준입니다.`)));
+  out.push(cards.length ? el('div', { class: 'cards' }, cards) : '', has('kinds') ? el('div', { class: 'two' }, bars('수입', b.in), bars('지출', b.out)) : '', has('sum') ? byYear() : '');
+  if (!sees && !cards.length && !has('sum')) out.push(el('p', { class: 'soft' }, TABS.some(([t]) => t !== 'home' && shows(t)) ? '위의 메뉴에서 볼 항목을 고르세요.' : '총무가 아직 공개한 항목이 없습니다.'));
   return out;
 }
 // 예전 시트와 견주기 쉽도록 해마다의 합계와 시작부터의 합계를 함께 보여 줍니다.
 function byYear() {
   const { list, total, plan } = yearly(d), row = (name, r) => el('tr', {}, el('th', { scope: 'row' }, name), [r.carry, r.dues, r.other, r.income, r.carry + r.income, r.spent, r.left].map((v) => el('td', {}, n(v))));
   return el('div', { class: 'by-year' }, el('h3', {}, '해마다의 합계'), el('div', { class: 'scroll sheet' }, el('table', { class: 'grid-t' }, el('thead', {}, el('tr', {}, ['해', '이월', '회비', '그 밖 수입', '수입', '이월과 수입', '지출', '잔액'].map((t) => el('th', { scope: 'col' }, t)))), el('tbody', {}, list.map((r) => row(`${r.year}년`, r))), el('tfoot', {}, row('전체', total)))),
-    el('p', { class: 'soft' }, `단위는 원입니다. 전체의 이월은 장부를 시작할 때의 금액입니다.${plan ? ` 아직 내지 않은 예정 금액 ${w(plan)}은 지출에 넣지 않았습니다. 넣으면 지출은 모두 ${w(total.spent + plan)}입니다.` : ''}`));
+    el('p', { class: 'soft' }, `단위는 원입니다. 전체의 이월은 장부를 시작할 때의 금액입니다.${plan && has('plans') ? ` 아직 내지 않은 예정 금액 ${w(plan)}은 지출에 넣지 않았습니다. 넣으면 지출은 모두 ${w(total.spent + plan)}입니다.` : ''}`));
 }
 function planRow(p) {
   const over = p.date < dayNow();
@@ -172,8 +175,8 @@ function bars(title, list) {
   return el('div', {}, el('h3', {}, `${title} 분류`), kinds.length ? el('ul', { class: 'bars' }, kinds.map(([k, v]) => { const bar = el('i'); bar.style.width = `${Math.max(1, v / top * 100)}%`; return el('li', {}, el('span', {}, k), el('b', {}, w(v)), bar); })) : el('p', { class: 'soft' }, '아직 없습니다.'));
 }
 function copyText() {
-  const b = ledger(d, year), t = new Date(), kinds = (l) => byKind(l).map(([k, v]) => `- ${k}: ${w(v)}`).join('\n');
-  const s = `[${NAME}] ${year}년 회비 ${year < t.getFullYear() ? '결산' : `현황(${t.getMonth() + 1}. ${t.getDate()}. 현재)`}\n이월: ${w(b.carry)}\n수입: ${w(b.income)}\n${kinds(b.in)}\n지출: ${w(b.spent)}\n${kinds(b.out)}\n잔액: ${w(b.left)}`;
+  const b = ledger(d, year), t = new Date(), kinds = (l) => (has('kinds') ? byKind(l).map(([k, v]) => `\n- ${k}: ${w(v)}`).join('') : '');
+  const s = `[${NAME}] ${year}년 회비 ${year < t.getFullYear() ? '결산' : `현황(${t.getMonth() + 1}. ${t.getDate()}. 현재)`}\n이월: ${w(b.carry)}\n수입: ${w(b.income)}${kinds(b.in)}\n지출: ${w(b.spent)}${kinds(b.out)}\n잔액: ${w(b.left)}`;
   copy(s);
 }
 async function copy(s) {
@@ -197,11 +200,11 @@ function dues() {
   };
   return [el('div', { class: 'head' }, el('h2', {}, `${year}년 회비 납부`), can ? el('div', { class: 'acts' }, btn('한꺼번에 넣기', bulk, { class: 'more main' })) : ''),
     el('p', { class: 'soft' }, `한 달 회비는 ${w(feeAt(d, now))}입니다. 표의 숫자는 만 원 단위이고, 돈을 낸 달에 적습니다.${can ? ' 빈칸을 누르면 한 달 치가 들어가고, 적힌 칸을 누르면 금액을 고칩니다.' : ''}`),
-    el('div', { class: 'scroll sheet' }, el('table', { class: 'grid-t' }, el('thead', {}, el('tr', {}, el('th', { scope: 'col' }, '회원'), months.map((t) => el('th', { scope: 'col', class: t === now ? 'now' : '' }, `${+t.slice(5)}월`)), el('th', { scope: 'col' }, '계'), el('th', { scope: 'col' }, '밀린 회비'))),
-      el('tbody', {}, list.map((m) => { const o = owed(d, m, lastMonth()), mineRow = mine() === m; return el('tr', { class: mineRow ? 'mine' : '' }, el('th', { scope: 'row' }, m.name), months.map((t) => cell(m, t)), el('td', {}, man(months.reduce((s, t) => s + paidIn(d, m.id, t), 0))), el('td', { class: o > 0 ? 'late' : 'soft' }, o > 0 ? man(o) : o < 0 ? `+${man(-o)}` : '없음')); })),
-      months.some((t) => goneIn(d, t)) ? el('tbody', {}, el('tr', {}, el('th', { scope: 'row' }, '지운 회원'), months.map((t) => el('td', {}, goneIn(d, t) ? man(goneIn(d, t)) : '')), el('td', {}, man(months.reduce((s, t) => s + goneIn(d, t), 0))), el('td'))) : '',
-      el('tfoot', {}, el('tr', {}, el('th', { scope: 'row' }, '계'), months.map((t) => el('td', {}, duesIn(d, t) ? man(duesIn(d, t)) : '')), el('td', {}, man(total)), el('td'))))),
-    el('p', { class: 'soft' }, `밀린 회비는 ${d.start.replace('-', '년 ').replace(/ 0?/, ' ')}월부터 지난달까지 낼 돈에서 낸 돈을 모두 뺀 것입니다. +는 미리 낸 돈입니다.`)];
+    el('div', { class: 'scroll sheet' }, el('table', { class: 'grid-t' }, el('thead', {}, el('tr', {}, el('th', { scope: 'col' }, '회원'), months.map((t) => el('th', { scope: 'col', class: t === now ? 'now' : '' }, `${+t.slice(5)}월`)), el('th', { scope: 'col' }, '계'), has('late') ? el('th', { scope: 'col' }, '밀린 회비') : '')),
+      el('tbody', {}, list.map((m) => { const o = owed(d, m, lastMonth()), mineRow = mine() === m; return el('tr', { class: mineRow ? 'mine' : '' }, el('th', { scope: 'row' }, m.name), months.map((t) => cell(m, t)), el('td', {}, man(months.reduce((s, t) => s + paidIn(d, m.id, t), 0))), has('late') ? el('td', { class: o > 0 ? 'late' : 'soft' }, o > 0 ? man(o) : o < 0 ? `+${man(-o)}` : '없음') : ''); })),
+      months.some((t) => goneIn(d, t)) ? el('tbody', {}, el('tr', {}, el('th', { scope: 'row' }, '지운 회원'), months.map((t) => el('td', {}, goneIn(d, t) ? man(goneIn(d, t)) : '')), el('td', {}, man(months.reduce((s, t) => s + goneIn(d, t), 0))), has('late') ? el('td') : '')) : '',
+      el('tfoot', {}, el('tr', {}, el('th', { scope: 'row' }, '계'), months.map((t) => el('td', {}, duesIn(d, t) ? man(duesIn(d, t)) : '')), el('td', {}, man(total)), has('late') ? el('td') : '')))),
+    !has('late') ? '' : el('p', { class: 'soft' }, `밀린 회비는 ${d.start.replace('-', '년 ').replace(/ 0?/, ' ')}월부터 지난달까지 낼 돈에서 낸 돈을 모두 뺀 것입니다. +는 미리 낸 돈입니다.`)];
 }
 const put = (m, t, amount) => { act(`${m.name} ${+t.slice(5)}월 회비`, (x) => setDue(x, m.id, t, amount)); $(`[data-cell="${m.id}/${t}"]`)?.focus({ preventScroll: true }); };
 function dueForm(m, t) {
@@ -301,7 +304,7 @@ function edit(id) {
 }
 const abroad = (e) => (e.cur ? `${n(e.amount)} ${curName(e.cur)}` : '');
 function line(e) {
-  const in_ = [el('time', {}, day(e.date)), el('span', {}, el('b', {}, e.title, e.count ? ` (${e.count}명)` : ''), el('small', {}, [e.kind, abroad(e), e.memo].filter(Boolean).join(', '))), el('strong', {}, n(e.won))];
+  const in_ = [el('time', {}, day(e.date)), el('span', {}, el('b', {}, e.title, e.count && has('dues') ? ` (${e.count}명)` : ''), el('small', {}, [e.kind, abroad(e), e.memo].filter(Boolean).join(', '))), el('strong', {}, n(e.won))];
   return el('li', {}, can && !e.dues ? el('button', { type: 'button', class: 'line', 'aria-label': `${e.title} 고치기`, onclick: () => edit(e.id) }, in_) : e.dues && can ? el('button', { type: 'button', class: 'line', onclick: () => go('dues') }, in_) : el('div', { class: 'line' }, in_));
 }
 // 같은 여행이나 모임의 지출은 한 줄로 접어 둡니다.
@@ -319,8 +322,8 @@ function lines(list) {
 }
 function book() {
   const b = ledger(d, year), side = (title, list, total) => el('div', {}, el('div', { class: 'side-h' }, el('h3', {}, title), el('strong', {}, w(total))), el('ul', { class: 'lines' }, lines(list)), list.length ? '' : el('p', { class: 'soft' }, '아직 없습니다.'));
-  return [can ? [el('h2', {}, '장부에 넣기'), quickForm()] : '', el('div', { class: 'head' }, el('h2', {}, `${year}년 수입과 지출`)), sums(b), checks(),
-    b.plans.length ? el('div', { class: 'plans' }, el('h3', {}, '예정'), el('ul', { class: 'mini' }, b.plans.map((p) => { const li = planRow(p); if (can) li.append(btn('고치기', () => edit(p.id))); return li; }))) : '',
+  return [can ? [el('h2', {}, '장부에 넣기'), quickForm()] : '', el('div', { class: 'head' }, el('h2', {}, `${year}년 수입과 지출`)), has('sum') ? sums(b) : '', checks(),
+    b.plans.length && has('plans') ? el('div', { class: 'plans' }, el('h3', {}, '예정'), el('ul', { class: 'mini' }, b.plans.map((p) => { const li = planRow(p); if (can) li.append(btn('고치기', () => edit(p.id))); return li; }))) : '',
     el('div', { class: 'two' }, side('수입', b.in, b.income), side('지출', b.out, b.spent))].flat();
 }
 
@@ -480,7 +483,7 @@ const readMoneyFine = (v) => { const x = calc(v); if (!(x > 0)) throw new Error(
 function info() {
   const fee = [...d.fees].sort((a, b) => b.from.localeCompare(a.from));
   return [el('div', { class: 'head' }, el('h2', {}, '회비 안내'), can ? el('div', { class: 'acts' }, btn('회비와 계좌 고치기', infoForm), btn('회원 고치기', memberForm), btn('기준 고치기', ruleForm)) : ''),
-    el('dl', { class: 'facts' }, [['한 달 회비', w(feeAt(d, monthNow()))], ['계좌', d.account || '적지 않음'], ['회원', `${d.members.filter((m) => isOn(d, m, monthNow())).length}명`], ['장부 시작', `${+d.start.slice(0, 4)}년 ${+d.start.slice(5)}월, ${w(d.opening)}`]].map(([k, v]) => el('div', {}, el('dt', {}, k), el('dd', {}, v)))),
+    el('dl', { class: 'facts' }, [['한 달 회비', w(feeAt(d, monthNow()))], ['계좌', d.account || '적지 않음'], has('dues') && ['회원', `${d.members.filter((m) => isOn(d, m, monthNow())).length}명`], ['장부 시작', `${+d.start.slice(0, 4)}년 ${+d.start.slice(5)}월${has('sum') ? `, ${w(d.opening)}` : ''}`]].filter(Boolean).map(([k, v]) => el('div', {}, el('dt', {}, k), el('dd', {}, v)))),
     fee.length > 1 ? el('p', { class: 'soft' }, `회비 변경: ${fee.map((f) => `${f.from.replace('-', '. ')}.부터 ${w(f.amount)}`).join(', ')}`) : '',
     el('h3', {}, '경조금과 지출 기준'), d.rules.length ? el('ul', { class: 'mini rules' }, d.rules.map((r) => el('li', {}, el('span', {}, r.name), el('b', {}, r.text)))) : el('p', { class: 'soft' }, '아직 적은 기준이 없습니다.')];
 }
@@ -506,14 +509,51 @@ function ruleForm() {
   ask('기준 고치기', list.node, () => { const next = list.read().filter((r) => r.name || r.text); act('지출 기준', (x) => { x.rules = next; }); });
 }
 
+// ---------- 회원 공개 ----------
+// 총무가 고른 항목만 서버가 회원에게 보냅니다.
+function show() {
+  const now = d.show || SHOW_FIRST, list = SHOW.filter(([k]) => !(TRIP && k === 'events'));
+  const set = (k, on) => act('회원 공개 항목', (x) => { const s = new Set(x.show || SHOW_FIRST); if (on) s.add(k); else s.delete(k); x.show = SHOW.map(([v]) => v).filter((v) => s.has(v)); });
+  return [el('div', { class: 'head' }, el('h2', {}, '회원 공개'), el('div', { class: 'acts' }, btn('회원 화면 미리보기', () => peek(), { class: 'more main' }))),
+    el('p', { class: 'soft' }, `고른 항목만 일반 회원에게 보입니다. 고르지 않은 항목은 회원의 기기로 보내지 않습니다.${can ? ' 누르면 바로 저장됩니다.' : ' 총무만 바꿀 수 있습니다.'}`),
+    d.show ? '' : el('p', { class: 'plans' }, '아직 고르지 않아 합계와 잔액, 내 회비, 회비 안내만 보입니다.'),
+    el('div', { class: 'show-list' }, list.map(([k, name, about, need]) => {
+      const box = el('input', { type: 'checkbox', checked: now.includes(k) && (!need || now.includes(need)), disabled: !can || (need && !now.includes(need)), 'data-show': k, onchange: () => { const on = box.checked; set(k, on); $(`[data-show=${k}]`)?.focus({ preventScroll: true }); } });
+      return el('label', { class: 'm-check' }, box, el('span', {}, name, el('small', {}, about)));
+    }))];
+}
+// 서버에서 그 회원이 받는 자료를 그대로 받아 보여 줍니다.
+async function peek(name) {
+  if (sending || queue.length) { clearTimeout(timer); await flush(); }
+  if (sending || queue.length) { toast('저장이 끝난 뒤에 다시 눌러 주세요.'); return; }
+  const base = keep || { d, can, me, sees }, who = name || base.d.members.find((m) => same(m.name, base.me.name))?.name || base.d.members[0]?.name || '';
+  try {
+    const r = await io.peek(who);
+    if (!r.data?.limited) throw new Error('구글 서버 코드가 예전 것입니다. 새 버전으로 배포해 주세요.');
+    keep = base;
+    d = clean(r.data);
+    [can, sees, me] = [false, false, { ...r.me, name: who }];
+    if (!name) tab = 'home';
+    if (!shows(tab)) tab = 'home';
+    paint();
+    if (!name) scrollTo(0, 0);
+  } catch (e) { toast(e.message); }
+}
+function back() { ({ d, can, me, sees } = keep); keep = null; go('show'); }
+function peekBar() {
+  if (!keep) return '';
+  return el('div', { class: 'peek' }, el('div', { class: 'wrap' }, el('b', {}, '회원 화면 미리보기'), el('label', {}, el('span', {}, '회원'), pick('who', keep.d.members.map((m) => [m.name, m.name]), me.name, { onchange: (e) => peek(e.target.value) })), btn('총무 화면으로', back)));
+}
+
 // ---------- 그리기 ----------
-const make = { home, dues, book, trips, events, info };
+const make = { home, dues, book, trips, events, info, show };
 function go(t) { tab = t; paint(); scrollTo(0, 0); }
 function paint() {
   const spot = $('.sheet')?.scrollLeft || 0, opened = new Set([...document.querySelectorAll('main details[open] > summary > b')].map((b) => b.textContent)), was = $('main').dataset.tab === tab;
   if (!years(d).includes(year)) year = years(d)[0];
-  $('#menu').replaceChildren(...TABS.map(([t, label]) => el('button', { type: 'button', 'aria-current': t === tab && 'page', onclick: () => go(t) }, label)));
-  $('main').replaceChildren(hero(), el('section', { class: `part fee-${tab}` }, el('div', { class: 'wrap' }, make[tab]())));
+  if (!shows(tab)) tab = 'home';
+  $('#menu').replaceChildren(...TABS.filter(([t]) => shows(t)).map(([t, label]) => el('button', { type: 'button', 'aria-current': t === tab && 'page', onclick: () => go(t) }, label)));
+  $('main').replaceChildren(peekBar(), hero(), el('section', { class: `part fee-${tab}` }, el('div', { class: 'wrap' }, make[tab]())));
   $('main').dataset.tab = tab;
   if (was && (tab === 'events' || tab === 'trips') && opened.size) document.querySelectorAll('main details.post').forEach((x) => { x.open = opened.has($('summary > b', x).textContent); });
   const s = $('.sheet');
@@ -523,7 +563,9 @@ enterFee((fee, tools) => {
   if (queue.length) return; // 고치던 것이 있으면 저장할 때 새 자료와 맞춥니다
   ({ at, can, me } = fee);
   io = tools;
+  keep = null;
   d = clean(fee.data);
+  sees = can || io.admin;
   paint();
   freshRates();
 });

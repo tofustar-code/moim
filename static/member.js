@@ -1,11 +1,12 @@
 // 회원 로그인과 사진 불러오기. 모임 내용과 사진은 로그인한 뒤에만 서버에서 받습니다.
-import { $, ask, dialog, el, toast } from './common.js?v=10';
-import { named } from './named.js?v=10';
-import { normalize } from './model.js?v=10';
-import { photoLoader } from './photos.js?v=10';
+import { $, ask, dialog, el, toast } from './common.js?v=12';
+import { named } from './named.js?v=12';
+import { normalize } from './model.js?v=12';
+import { photoLoader } from './photos.js?v=12';
 
 // 관리자 화면에서 추가한 모임은 group/?g=모임번호 주소를 씁니다.
-const GROUP = document.documentElement.dataset.group || (/^g[0-9a-f]{8}$/.exec(new URLSearchParams(location.search).get('g')) || [''])[0], KEY = `moim-${GROUP}-token`, BOX = `moim-${GROUP}-pics`, HOME = `moim-${GROUP}-home`, FEE = `moim-${GROUP}-fee`;
+const GROUP = document.documentElement.dataset.group || (/^g[0-9a-f]{8}$/.exec(new URLSearchParams(location.search).get('g')) || [''])[0], KEY = `moim-${GROUP}-token`, BOX = `moim-${GROUP}-pics`, HOME = `moim-${GROUP}-home`, FEE = `moim-${GROUP}-fee2`;
+for (const s of ['localStorage', 'sessionStorage']) try { window[s].removeItem(`moim-${GROUP}-fee`); } catch { /* 장부 전체를 담아 두던 예전 보관함은 지웁니다 */ }
 const token = () => sessionStorage.getItem(KEY) || localStorage.getItem(KEY) || '';
 const kept = () => Boolean(localStorage.getItem(KEY)); // 자동 접속 기기에만 사진을 보관합니다
 const api = (action, body) => ask(action, body, { token: token() });
@@ -165,6 +166,7 @@ export async function enterFee(draw) {
   const io = {
     admin,
     read: (at) => (admin ? ask('admin/fee', { group: GROUP }, { admin: key() }) : api('fee', at ? { at } : {})),
+    peek: (name) => (admin ? ask('admin/fee', { group: GROUP, view: 'member', name }, { admin: key() }) : api('fee', { view: 'member', name })), // 회원에게 보이는 그대로
     save: (body) => (admin ? ask('admin/fee/save', { ...body, group: GROUP }, { admin: key() }) : api('fee/save', body)),
     keep: (fee) => { if (!admin) try { shelf().setItem(FEE, JSON.stringify(fee)); } catch { /* 저장 공간이 부족해도 화면은 보입니다 */ } },
     // 고치는 사이에 로그인이 풀리면 고친 것을 둔 채 다시 로그인합니다.
@@ -187,7 +189,7 @@ export async function enterFee(draw) {
   try {
     let fee = await io.read(saved?.at);
     note.remove();
-    if (fee.same) { fee = { ...saved, can: fee.can, me: fee.me }; if (fee.can !== saved.can) open(fee); io.keep(fee); return; }
+    if (fee.same) { fee = { ...saved, can: fee.can, me: fee.me }; if (Boolean(fee.can) !== Boolean(saved.can)) open(fee); io.keep(fee); return; }
     if (!admin && !saved && !$('#account').textContent) setupAccount(fee.me.name);
     if (!fee.data) { document.body.classList.add('locked'); $('.m-wait')?.remove(); document.body.append(el('p', { class: 'm-wait' }, '아직 회비 자료가 없습니다. 관리자에게 알려 주세요.', el('br'), el('a', { href: './' }, '모임 화면으로'))); return; }
     io.keep(fee);
