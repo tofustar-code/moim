@@ -1,9 +1,9 @@
 // 회비 화면. 고사모와 사랑나라가 함께 쓰고, 모임에 따라 정산 방식이 다릅니다.
-import { $, dialog, el, toast } from './common.js?v=12';
-import { enterFee } from './member.js?v=12';
-import { dayText, toDay } from './model.js?v=12';
-import { KINDS, SHOW, SHOW_FIRST, SUBS, addMonth, audit, balance, balanceAt, byKind, calc, clean, dayNow, duesIn, eventSum, feeAt, goneIn, guessKind, guessSub, heads, isOn, ledger, monthNow, newId, owed, paidIn, setDue, won, yearly, years } from './fee-model.js?v=12';
-import { average, stale } from './rates.js?v=12';
+import { $, dialog, el, toast } from './common.js?v=13';
+import { enterFee } from './member.js?v=13';
+import { dayText, toDay } from './model.js?v=13';
+import { KINDS, SHOW, SHOW_FIRST, SUBS, addMonth, audit, balance, balanceAt, byKind, calc, clean, dayNow, duesIn, eventSum, feeAt, goneIn, guessKind, guessSub, heads, isOn, ledger, monthNow, newId, owed, paidIn, setDue, won, yearly, years } from './fee-model.js?v=13';
+import { average, stale } from './rates.js?v=13';
 
 const GROUP = document.documentElement.dataset.group, TRIP = GROUP === 'sarang'; // 사랑나라는 모든 정산이 여행입니다
 const NAME = document.title.replace(' 회비', ''), isTrip = (ev) => Boolean(ev) && (TRIP || Boolean(ev.trip));
@@ -515,7 +515,7 @@ function show() {
   const now = d.show || SHOW_FIRST, list = SHOW.filter(([k]) => !(TRIP && k === 'events'));
   const set = (k, on) => act('회원 공개 항목', (x) => { const s = new Set(x.show || SHOW_FIRST); if (on) s.add(k); else s.delete(k); x.show = SHOW.map(([v]) => v).filter((v) => s.has(v)); });
   return [el('div', { class: 'head' }, el('h2', {}, '회원 공개'), el('div', { class: 'acts' }, btn('회원 화면 미리보기', () => peek(), { class: 'more main' }))),
-    el('p', { class: 'soft' }, `고른 항목만 일반 회원에게 보입니다. 고르지 않은 항목은 회원의 기기로 보내지 않습니다.${can ? ' 누르면 바로 저장됩니다.' : ' 총무만 바꿀 수 있습니다.'}`),
+    el('p', { class: 'soft' }, `고른 항목만 일반 회원에게 보입니다. 고르지 않은 항목은 회원의 기기로 보내지 않습니다. 누르면 바로 저장됩니다.`),
     d.show ? '' : el('p', { class: 'plans' }, '아직 고르지 않아 합계와 잔액, 내 회비, 회비 안내만 보입니다.'),
     el('div', { class: 'show-list' }, list.map(([k, name, about, need]) => {
       const box = el('input', { type: 'checkbox', checked: now.includes(k) && (!need || now.includes(need)), disabled: !can || (need && !now.includes(need)), 'data-show': k, onchange: () => { const on = box.checked; set(k, on); $(`[data-show=${k}]`)?.focus({ preventScroll: true }); } });
@@ -565,7 +565,7 @@ enterFee((fee, tools) => {
   io = tools;
   keep = null;
   d = clean(fee.data);
-  sees = can || io.admin;
+  can = sees = Boolean(can || io.admin); // 관리자는 총무와 권한이 같습니다
   paint();
   freshRates();
 });

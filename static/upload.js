@@ -1,5 +1,5 @@
 // 사진 올리기와 data.js 폴더 읽기
-import { el } from './common.js?v=12';
+import { el } from './common.js?v=13';
 
 // 새로 그려서 올리므로 용량이 줄고, 촬영 위치 같은 사진 속 정보는 빠집니다.
 let webp = null;
