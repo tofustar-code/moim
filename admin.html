@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src https://script.google.com https://script.googleusercontent.com; frame-src 'self'; form-action 'self'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>모임 관리자</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="static/member.css">
+<link rel="stylesheet" href="static/admin.css">
+<script type="module" src="static/admin.js"></script>
+</head>
+<body>
+<form class="m-gate" id="login">
+  <h1>모임 관리자</h1>
+  <p>고사모, 사랑나라, 영앤부를 함께 관리합니다.</p>
+  <input name="username" autocomplete="username" value="모임 관리자" hidden>
+  <label class="m-field"><span>관리자 비밀번호</span><input name="password" type="password" autocomplete="current-password" required></label>
+  <p class="m-error" role="alert" hidden></p>
+  <button class="m-main">로그인</button>
+</form>
+<div id="app" hidden>
+  <div class="bar"><h1>모임 관리자</h1><button type="button" id="logs">접속 기록</button><button type="button" id="logout">로그아웃</button></div>
+  <nav id="tabs" aria-label="모임 고르기"></nav>
+  <section>
+    <h2>자료 올리기</h2>
+    <p id="status"></p>
+    <p>PC에서 <b id="folder"></b> 폴더의 <b>data.js</b>를 고치고 사진을 <b>images</b> 폴더에 넣은 뒤, 그 폴더를 통째로 고르세요. 화면에 쓰는 사진만 올라가고, 이미 올린 사진은 건너뜁니다.</p>
+    <p class="row"><input type="file" id="pick" webkitdirectory multiple hidden><button type="button" class="m-main" id="choose">폴더 고르기</button><a id="open" target="_blank" rel="noopener">회원 페이지 열기</a></p>
+    <p id="progress" role="status"></p>
+  </section>
+  <section>
+    <h2>회원 등록</h2>
+    <form id="add">
+      <label>성명을 한 줄에 한 명씩 적어 주세요.<textarea name="names" rows="4" required></textarea></label>
+      <button class="m-main">등록하고 임시 PIN 받기</button>
+    </form>
+  </section>
+  <section>
+    <h2>회원 <span id="count"></span></h2>
+    <ul id="users"></ul>
+  </section>
+</div>
+</body>
+</html>

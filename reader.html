@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'">
+<meta name="robots" content="noindex">
+<title>자료 읽기</title>
+</head>
+<body>
+<script>
+// 관리자 화면이 고른 data.js를 읽어 값만 돌려줍니다. 격리된 틀에서 실행되어 로그인 정보나 인터넷에 접근할 수 없습니다.
+const NAMES = ['SCHEDULE', 'NOTICE_POST', 'PHOTOS', 'LINKS', 'COVER', 'BAND', 'CAFE', 'NEXT', 'TRIPS', 'MEETS', 'LOG', 'GROUPS'];
+addEventListener('message', (e) => {
+  if (e.source !== parent) return;
+  let out;
+  try {
+    const run = new Function(`${e.data}\n;return {${NAMES.map((n) => `${n}: typeof ${n} === 'undefined' ? undefined : ${n}`)}};`);
+    out = { json: JSON.stringify(run()) };
+  } catch (x) { out = { error: x.message }; }
+  parent.postMessage(out, '*');
+});
+</script>
+</body>
+</html>
