@@ -1,9 +1,9 @@
 // 회비 화면. 고사모와 사랑나라가 함께 쓰고, 모임에 따라 정산 방식이 다릅니다.
-import { $, dialog, el, toast } from './common.js?v=6';
-import { enterFee } from './member.js?v=6';
-import { dayText, toDay } from './model.js?v=6';
-import { KINDS, SUBS, addMonth, balance, balanceAt, byKind, calc, clean, dayNow, duesIn, eventSum, feeAt, guessKind, guessSub, heads, isOn, ledger, monthNow, newId, owed, paidIn, setDue, won, years } from './fee-model.js?v=6';
-import { average, stale } from './rates.js?v=6';
+import { $, dialog, el, toast } from './common.js?v=7';
+import { enterFee } from './member.js?v=7';
+import { dayText, toDay } from './model.js?v=7';
+import { KINDS, SUBS, addMonth, balance, balanceAt, byKind, calc, clean, dayNow, duesIn, eventSum, feeAt, guessKind, guessSub, heads, isOn, ledger, monthNow, newId, owed, paidIn, setDue, won, years } from './fee-model.js?v=7';
+import { average, stale } from './rates.js?v=7';
 
 const GROUP = document.documentElement.dataset.group, TRIP = GROUP === 'sarang'; // 사랑나라는 모든 정산이 여행입니다
 const NAME = document.title.replace(' 회비', ''), isTrip = (ev) => Boolean(ev) && (TRIP || Boolean(ev.trip));
@@ -24,7 +24,7 @@ const TABS = [['home', '총괄'], ['dues', '회비'], ['book', '수입·지출']
 // ---------- 저장 ----------
 // 고치면 화면은 바로 바뀌고, 잠시 모았다가 한 번에 저장합니다. 다른 사람이 먼저 고쳤으면 새 자료에 다시 적용합니다.
 const queue = [], status = el('p', { class: 'save', role: 'status' });
-let timer = 0, sending = false, what = '';
+let timer = 0, sending = false, what = '', safe = false; // safe: 지우기 전 회비를 서버에 꼭 남깁니다
 function act(message, fn) {
   fn(d);
   queue.push(fn);
@@ -43,7 +43,8 @@ async function flush() {
     for (let turn = 0; queue.length && turn < 4; turn++) {
       const count = queue.length;
       try {
-        ({ at } = await io.save({ data: d, base: at, what }));
+        ({ at } = await io.save({ data: d, base: at, what, keep: safe }));
+        safe = false;
         queue.splice(0, count);
       } catch (e) {
         if (e.status === 401) { await io.login(); continue; }
@@ -86,14 +87,14 @@ function readMoney(v, label, zero) {
   if (Number.isNaN(x) || (!zero && !x)) throw new Error(`${label}: 숫자로 적어 주세요. 42000*8 같은 계산도 됩니다.`);
   return Math.round(x * 100) / 100;
 }
-function ask(title, content, save, extra) {
+function ask(title, content, save, extra, label = '저장') {
   const error = el('p', { class: 'm-error', role: 'alert', hidden: true });
   let dirty = false;
   const form = el('form', { oninput: () => { dirty = true; }, onsubmit: (e) => {
     e.preventDefault();
     error.hidden = true;
     try { save(form.elements); box.close(); } catch (err) { error.textContent = err.message; error.hidden = false; error.scrollIntoView({ block: 'nearest' }); }
-  } }, content, error, el('div', { class: 'm-actions' }, extra && el('button', { type: 'button', class: 'bad', onclick: () => { if (extra[1]() !== false) box.close(); } }, extra[0]), el('button', { type: 'button', onclick: () => leave() }, '취소'), el('button', { class: 'm-main' }, '저장')));
+  } }, content, error, el('div', { class: 'm-actions' }, extra && el('button', { type: 'button', class: 'bad', onclick: () => { if (extra[1]() !== false) box.close(); } }, extra[0]), el('button', { type: 'button', onclick: () => leave() }, '취소'), el('button', { class: 'm-main' }, label)));
   const box = dialog(title, form), leave = () => { if (!dirty || confirm('저장하지 않은 내용이 사라집니다. 닫을까요?')) box.close(); };
   box.classList.add('big');
   box.addEventListener('cancel', (e) => { e.preventDefault(); leave(); });
@@ -341,13 +342,15 @@ function eventCard(ev, i) {
   const showMate = (p) => [p.self && '본인', p.mate && '동반', +p.kids && `자녀 ${p.kids}명`].filter(Boolean).join(', ') || '불참', out = s.all.filter((e) => e.type === 'out' && !e.plan);
   return el('details', { class: 'post', open: i === 0 }, el('summary', {}, el('b', {}, ev.name), el('time', {}, [full(ev.start), ev.end && ev.end !== ev.start && full(ev.end)].filter(Boolean).join(' ~ '))),
     el('div', { class: 'ev' }, el('dl', { class: 'facts' }, facts.map(([k, v]) => el('div', {}, el('dt', {}, k), el('dd', {}, v)))),
+      can ? el('div', { class: 'acts' }, btn(`${trip ? '여행' : '모임'} 수정`, () => eventForm(ev)), btn(`${trip ? '여행' : '모임'} 삭제`, () => removeEvent(ev), { class: 'more warn-t' })) : '',
       ev.rates.length ? el('p', { class: 'soft' }, `환율: ${ev.rates.map(rateText).join(', ')} (${[...new Set(ev.rates.map(rateFrom))].join(', ')})`) : '',
       can && trip ? tripForm(ev) : '',
       trip && out.some((e) => e.sub) ? bars('경비', out.map((e) => ({ ...e, kind: e.sub || '기타' }))) : '',
+      can && s.all.length ? el('p', { class: 'soft' }, '아래 내역을 누르면 고치거나 삭제할 수 있습니다.') : '',
       s.all.length ? el('ul', { class: 'lines' }, s.all.map((e) => line({ ...e, kind: [e.plan && '예정', e.type === 'in' && '수입', e.sub].filter(Boolean).join(', ') }))) : el('p', { class: 'soft' }, '아직 적은 금액이 없습니다.'),
       ev.people.length || ev.rooms.length ? el('div', { class: 'two' }, ev.people.length ? el('div', {}, el('h3', {}, `참가자 ${heads(ev)}명`), el('ul', { class: 'mini' }, ev.people.map((p) => el('li', {}, el('span', {}, p.name), el('small', {}, [showMate(p), p.note].filter(Boolean).join(', ')))))) : '', ev.rooms.length ? el('div', {}, el('h3', {}, `숙소 ${ev.rooms.length}실`), el('ul', { class: 'mini' }, ev.rooms.map((r) => el('li', {}, el('span', {}, r.name), el('small', {}, r.who))))) : '') : '',
       ev.note ? el('p', { class: 'text' }, ev.note) : '',
-      el('div', { class: 'acts' }, can && !trip ? btn('금액 적기', () => { go('book'); const s_ = $('[name=event]', quick.form); s_.value = ev.id; s_.dispatchEvent(new Event('change')); quick.f.title.focus(); }, { class: 'more main' }) : '', can ? btn(trip ? '날짜, 환율, 참가자 고치기' : '정보 고치기', () => eventForm(ev)) : '', trip ? btn('정산 글 복사', () => copyTrip(ev)) : '')));
+      el('div', { class: 'acts' }, can && !trip ? btn('금액 적기', () => { go('book'); const s_ = $('[name=event]', quick.form); s_.value = ev.id; s_.dispatchEvent(new Event('change')); quick.f.title.focus(); }, { class: 'more main' }) : '', trip ? btn('정산 글 복사', () => copyTrip(ev)) : '')));
 }
 function copyTrip(ev) {
   const s = eventSum(d, ev), kinds = byKind(s.all.filter((e) => e.type === 'out' && !e.plan).map((e) => ({ ...e, kind: e.sub || '기타' })));
@@ -387,13 +390,8 @@ function eventForm(ev, trip = isTrip(ev)) {
     place.addEventListener('change', () => { rename(); load(); });
     for (const box of [start, end]) box.addEventListener('change', () => { rename(); load(); });
   }
-  const drop = ev && ['삭제', () => {
-    if (!confirm(`'${ev.name}' 정산을 삭제할까요? 적은 금액은 장부에 그대로 남습니다.`)) return false;
-    if (d.entries.some((e) => e.event === ev.id && e.cur)) { toast('외화로 적은 금액이 있어 삭제할 수 없습니다. 먼저 원으로 바꿔 주세요.'); return false; }
-    act(`${ev.name} 정산 삭제`, (x) => { x.events = x.events.filter((y) => y.id !== ev.id); x.entries.forEach((e) => { if (e.event === ev.id) delete e.event; }); });
-  }];
   const place_ = trip ? field('여행지', place) : '', name_ = field(`${one} 이름`, name), days = [field('시작하는 날', start), field('마지막 날', end, '하루면 비워 두세요.')];
-  ask(ev ? `${one} 고치기` : `${one} 추가`, [place_, days, name_,
+  ask(ev ? `${one} 수정` : `${one} 추가`, [place_, days, name_,
     trip ? [el('h3', {}, '환율'), rateSay, rates.node, el('button', { type: 'button', onclick: () => load(true) }, '여행일 평균 환율 다시 받기'), el('h3', {}, '참가자'), people.node, el('h3', {}, '숙소'), rooms.node] : field('참석 인원', text('count', now.count || '', { inputmode: 'numeric' }), '적으면 1인 비용이 나옵니다.'),
     ev && !TRIP ? check('trip', '여행 탭에서 관리하기 (환율, 참가자, 숙소)', trip) : '', field('메모', note)], (f) => {
     if (loading) throw new Error('환율을 받고 있습니다. 잠시 뒤에 다시 저장해 주세요.');
@@ -414,7 +412,36 @@ function eventForm(ev, trip = isTrip(ev)) {
     act(`${next.name} 정산`, (x) => { if (x.events.some((y) => y.id === next.id)) x.events = x.events.map((y) => (y.id === next.id ? next : y)); else x.events.push(next); });
     if (!TRIP && next.trip !== trip) go(next.trip ? 'trips' : 'events');
     if (!ev) for (const x of document.querySelectorAll('main details.post')) if ($('summary > b', x).textContent === next.name) x.open = true; // 바로 적을 수 있게 펼칩니다
-  }, drop);
+  });
+}
+// 적은 금액이 있으면 장부에 남길지 함께 지울지 고릅니다.
+function removeEvent(ev) {
+  const one = isTrip(ev) ? '여행' : '모임', own = structuredClone(d.entries.filter((e) => e.event === ev.id)), old = structuredClone(ev);
+  const remove = (all) => {
+    safe = true;
+    act(`${ev.name} 삭제`, (x) => {
+      const now = x.events.find((y) => y.id === ev.id);
+      if (!now) return;
+      if (all) x.entries = x.entries.filter((e) => e.event !== ev.id);
+      else x.entries.forEach((e) => {
+        if (e.event !== ev.id) return;
+        // 환율이 여행과 함께 없어지니 원으로 바꾸고, 원래 금액은 메모에 남깁니다
+        if (e.cur) { const was = abroad(e); e.amount = won(x, e); delete e.cur; e.memo = [e.memo, was].filter(Boolean).join(', '); }
+        delete e.event;
+        delete e.sub;
+      });
+      x.events = x.events.filter((y) => y.id !== ev.id);
+    });
+    tripForms.delete(ev.id);
+    toast(`'${ev.name}' ${one}을 삭제했습니다.`, '되돌리기', () => act(`${ev.name} 되돌림`, (x) => {
+      if (x.events.some((y) => y.id === ev.id)) return;
+      x.events.push(structuredClone(old));
+      x.entries = [...x.entries.filter((e) => !own.some((o) => o.id === e.id)), ...structuredClone(own)];
+    }));
+  };
+  if (!own.length) { if (confirm(`'${ev.name}' ${one}을 삭제할까요?`)) remove(true); return; }
+  ask(`${one} 삭제`, [el('p', {}, `'${ev.name}'에 적은 금액이 ${own.length}건 있습니다.`),
+    field('적은 금액', pick('how', [['keep', '장부에 그대로 두기 (잔액 그대로)'], ['all', '함께 삭제하기 (잔액이 바뀜)']], 'keep'), '외화로 적은 금액을 남기면 지금 환율의 원화로 바뀝니다.')], (els) => remove(els.how.value === 'all'), null, '삭제');
 }
 // 여행이 시작됐거나 날이 지났으면 평균 환율을 다시 냅니다. 직접 적은 환율은 그대로 둡니다.
 let checkedRates = false;
