@@ -121,3 +121,16 @@ footer{background:var(--main);color:#fff}footer .wrap{display:flex;justify-conte
 [data-group=young] footer{background:none;color:var(--soft);font-size:15px}[data-group=young] footer .wrap{border-top:1px solid var(--line)}
 @media(max-width:860px){[data-group=young] .cover:not(.fee-top) .wrap{padding-block:56px 60px;gap:32px}[data-group=young] .part{padding-block:0 52px}[data-group=young] .part>.wrap{padding-top:40px}}
 @media(max-width:640px){[data-group=young] h2{font-size:23px}[data-group=young] .link-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* 꽃보다서여: 손글씨 로고의 분홍과 자주색, 비행기의 청록색. 옅은 분홍 바탕에 꽃잎 몇 장만 날립니다 */
+[data-group=flower]{--main:#ad2f5b;--ink:#3b1524;--soft:#74535f;--line:#ecd9df;--tint:#fff4f6;--sky:#2f747c;--art:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 420' width='1200' height='420'%3E%3Cg fill='%23f2a9bf' opacity='.55'%3E%3Cpath transform='translate(80 130) rotate(-32) scale(.8)' d='M0 -26C16 -12 14 12 0 26C-14 12 -16 -12 0 -26z'/%3E%3Cpath transform='translate(160 270) rotate(58)' d='M0 -26C16 -12 14 12 0 26C-14 12 -16 -12 0 -26z'/%3E%3Cpath transform='translate(1110 285) rotate(30) scale(.9)' d='M0 -26C16 -12 14 12 0 26C-14 12 -16 -12 0 -26z'/%3E%3Cpath transform='translate(1030 225) rotate(-60) scale(.6)' d='M0 -26C16 -12 14 12 0 26C-14 12 -16 -12 0 -26z'/%3E%3Cpath transform='translate(1150 140) rotate(70) scale(.6)' d='M0 -26C16 -12 14 12 0 26C-14 12 -16 -12 0 -26z'/%3E%3C/g%3E%3C/svg%3E") 50% 50%/max(1200px,100%) auto no-repeat}
+[data-group=flower] .locked{background:var(--art),#fde6ec}
+[data-group=flower] .cover{background:var(--art),#fde6ec;color:var(--ink)}
+[data-group=flower] .cover.plain:not(.fee-top) .wrap{padding-block:56px 72px;text-align:center}[data-group=flower] .cover.plain:not(.fee-top) h1{margin-inline:auto}
+[data-group=flower] :is(.cover:not(.fee-top) h1,.m-gate h1) .logo{display:block;width:min(720px,100%);aspect-ratio:916/306;overflow:hidden;background:url(../flower/logo.webp) 50% 50%/contain no-repeat;text-indent:200%;white-space:nowrap}
+[data-group=flower] .cover:not(.fee-top) h1{width:min(720px,100%)}
+[data-group=flower] .m-gate h1+p{margin-top:12px;text-align:center}
+[data-group=flower] .since{border-color:var(--main);background:#fff}
+[data-group=flower] .dday{background:var(--sky)}
+[data-group=flower] .cover :focus-visible{outline-color:var(--ink)}
+[data-group=flower] .link-list a:not(:hover){background:#fde6ec}
+@media(forced-colors:active){[data-group=flower] .logo{text-indent:0!important;background:none!important;aspect-ratio:auto!important}}

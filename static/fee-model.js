@@ -35,8 +35,8 @@ export const addMonth = (m, by) => { const [y, n] = m.split('-').map(Number), t 
 // ---------- 자료 ----------
 export const newId = () => 'f' + crypto.randomUUID().replace(/-/g, '').slice(0, 14);
 export function blank(names = [], now = new Date()) {
-  const start = `${now.getFullYear()}-01`;
-  return clean({ v: 1, start, opening: 0, fees: [{ from: start, amount: 50000 }], members: names.map((name) => ({ id: newId(), name })) });
+  const start = monthNow(now); // 회비 금액은 정해지면 '회비 안내'에서 적습니다. 그 전에는 밀린 회비를 세지 않습니다
+  return clean({ v: 1, start, opening: 0, fees: [{ from: start, amount: 0 }], members: names.map((name) => ({ id: newId(), name })) });
 }
 // 빠진 칸을 채워 어느 화면에서나 같은 모양으로 씁니다.
 export function clean(d) {
@@ -74,6 +74,21 @@ export function setDue(d, id, month, amount) {
   if (!Object.keys(row).length) delete d.dues[month];
 }
 export const isOn = (d, m, month) => month >= (m.from || d.start) && (!m.until || month <= m.until);
+// 여러 회원, 여러 달의 회비를 한꺼번에 고칠 칸을 고릅니다. was: 'all' 적힌 칸 모두, '' 빈칸, 숫자면 그 금액이 적힌 칸만
+export function duesToFix(d, ids, from, to, was) {
+  const out = [];
+  for (let t = from; t <= to; t = addMonth(t, 1)) for (const m of d.members) {
+    if (!ids.includes(m.id)) continue;
+    const v = paidIn(d, m.id, t);
+    if (was === 'all' ? v : was === '' ? !v && isOn(d, m, t) : v === +was) out.push({ id: m.id, month: t, was: v });
+  }
+  return out;
+}
+// from 달부터 한 달 회비를 바꿉니다. 그 뒤로 적어 둔 변경은 지우고, 앞의 금액은 그대로 둡니다.
+export function feeFrom(d, from, amount) {
+  d.fees = [...d.fees.filter((f) => f.from < from), ...(feeAt({ fees: d.fees.filter((f) => f.from < from) }, from) === amount ? [] : [{ from, amount }])];
+  if (!d.fees.length) d.fees = [{ from, amount }];
+}
 // through 달까지 내야 할 돈에서 낸 돈을 뺍니다. 0보다 작으면 미리 낸 돈입니다.
 export function owed(d, m, through) {
   let need = 0;

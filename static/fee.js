@@ -1,9 +1,9 @@
 // 회비 화면. 고사모와 사랑나라가 함께 쓰고, 모임에 따라 정산 방식이 다릅니다.
-import { $, dialog, el, toast } from './common.js?v=15';
-import { enterFee } from './member.js?v=15';
-import { dayText, toDay } from './model.js?v=15';
-import { KINDS, SHOW, SHOW_FIRST, SUBS, addMonth, audit, balance, balanceAt, byKind, calc, clean, dayNow, duesIn, eventSum, feeAt, goneIn, guessKind, guessSub, heads, isOn, ledger, monthNow, newId, owed, paidIn, setDue, won, yearly, years } from './fee-model.js?v=15';
-import { average, stale } from './rates.js?v=15';
+import { $, dialog, el, toast } from './common.js?v=16';
+import { enterFee } from './member.js?v=16';
+import { dayText, toDay } from './model.js?v=16';
+import { KINDS, SHOW, SHOW_FIRST, SUBS, addMonth, audit, balance, balanceAt, byKind, calc, clean, dayNow, duesIn, duesToFix, eventSum, feeAt, feeFrom, goneIn, guessKind, guessSub, heads, isOn, ledger, monthNow, newId, owed, paidIn, setDue, won, yearly, years } from './fee-model.js?v=16';
+import { average, stale } from './rates.js?v=16';
 
 const GROUP = document.documentElement.dataset.group, TRIP = GROUP === 'sarang'; // 사랑나라는 모든 정산이 여행입니다
 const NAME = document.title.replace(' 회비', ''), isTrip = (ev) => Boolean(ev) && (TRIP || Boolean(ev.trip));
@@ -196,9 +196,9 @@ function dues() {
   const cell = (m, t) => {
     const v = paidIn(d, m.id, t), on = isOn(d, m, t), name = `${m.name} ${+t.slice(5)}월`;
     if (!can) return el('td', { class: v ? 'paid' : '' }, v ? man(v) : '');
-    return el('td', { class: v ? 'paid' : '' }, el('button', { type: 'button', 'data-cell': `${m.id}/${t}`, 'aria-label': `${name} ${v ? w(v) : '안 냄'}`, disabled: !on && !v, onclick: () => (v ? dueForm(m, t) : put(m, t, feeAt(d, t))) }, v ? man(v) : on && t < now ? '·' : ''));
+    return el('td', { class: v ? 'paid' : '' }, el('button', { type: 'button', 'data-cell': `${m.id}/${t}`, 'aria-label': `${name} ${v ? w(v) : '안 냄'}`, disabled: !on && !v, onclick: () => (v ? dueForm(m, t) : feeAt(d, t) ? put(m, t, feeAt(d, t)) : toast('회비 안내 > 회비와 계좌 고치기에서 한 달 회비를 먼저 적어 주세요.')) }, v ? man(v) : on && t < now ? '·' : ''));
   };
-  return [el('div', { class: 'head' }, el('h2', {}, `${year}년 회비 납부`), can ? el('div', { class: 'acts' }, btn('한꺼번에 넣기', bulk, { class: 'more main' })) : ''),
+  return [el('div', { class: 'head' }, el('h2', {}, `${year}년 회비 납부`), can ? el('div', { class: 'acts' }, btn('한꺼번에 넣기', bulk, { class: 'more main' }), btn('금액 한꺼번에 고치기', bulkFix)) : ''),
     el('p', { class: 'soft' }, `한 달 회비는 ${w(feeAt(d, now))}입니다. 표의 숫자는 만 원 단위이고, 돈을 낸 달에 적습니다.${can ? ' 빈칸을 누르면 한 달 치가 들어가고, 적힌 칸을 누르면 금액을 고칩니다.' : ''}`),
     el('div', { class: 'scroll sheet' }, el('table', { class: 'grid-t' }, el('thead', {}, el('tr', {}, el('th', { scope: 'col' }, '회원'), months.map((t) => el('th', { scope: 'col', class: t === now ? 'now' : '' }, `${+t.slice(5)}월`)), el('th', { scope: 'col' }, '계'), has('late') ? el('th', { scope: 'col' }, '밀린 회비') : '')),
       el('tbody', {}, list.map((m) => { const o = owed(d, m, lastMonth()), mineRow = mine() === m; return el('tr', { class: mineRow ? 'mine' : '' }, el('th', { scope: 'row' }, m.name), months.map((t) => cell(m, t)), el('td', {}, man(months.reduce((s, t) => s + paidIn(d, m.id, t), 0))), has('late') ? el('td', { class: o > 0 ? 'late' : 'soft' }, o > 0 ? man(o) : o < 0 ? `+${man(-o)}` : '없음') : ''); })),
@@ -230,6 +230,47 @@ function bulk() {
     act(`${+t.slice(5)}월 회비 ${ids.length}명`, (x) => next.forEach(([id, a]) => setDue(x, id, t, a)));
   });
   w_.addEventListener('input', count);
+}
+
+// 이미 적은 회비의 금액을 여러 회원, 여러 달에 걸쳐 한 번에 바꿉니다.
+function bulkFix() {
+  const now = monthNow(), last = addMonth(now, 12), months = [], label = (t) => `${+t.slice(0, 4)}년 ${+t.slice(5)}월`;
+  for (let t = [d.start, ...Object.keys(d.dues)].sort()[0]; t <= last; t = addMonth(t, 1)) months.push([t, label(t)]);
+  const inYear = months.map(([t]) => t).filter((t) => +t.slice(0, 4) === year), first = inYear[0] || months[0][0], end = inYear.filter((t) => t <= now).pop() || first;
+  const from = pick('from', months, first), to = pick('to', months, end), was = el('select', { name: 'was' }), amount = text('amount', n(feeAt(d, now)), { inputmode: 'numeric', required: true });
+  const base = check('base', '', false), sum = el('p', { class: 'big-n', role: 'status' }), more = el('p', { class: 'soft' });
+  const people = el('div', { class: 'people' }, d.members.map((m) => el('label', { class: 'm-check' }, el('input', { type: 'checkbox', value: m.id, checked: true }), el('span', {}, m.name))));
+  const ids = () => [...people.querySelectorAll('input:checked')].map((i) => i.value), every = btn('모두 고르기', () => { const on = ids().length < d.members.length; people.querySelectorAll('input').forEach((i) => { i.checked = on; }); choices(); });
+  const cells = () => duesToFix(d, ids(), from.value, to.value, was.value);
+  // 고른 기간에 실제로 적힌 금액만 보기로 보여 줍니다. 여러 달 치를 한 번에 낸 칸이 함께 바뀌지 않게 합니다.
+  function choices() {
+    const before = was.value, count = new Map(), had = was.options.length;
+    duesToFix(d, ids(), from.value, to.value, 'all').forEach((c) => count.set(c.was, (count.get(c.was) || 0) + 1));
+    const top = [...count].sort((a, b) => b[1] - a[1]), blank = duesToFix(d, ids(), from.value, to.value, '').length;
+    was.replaceChildren(...top.map(([v, k]) => el('option', { value: String(v) }, `${w(v)} 적힌 칸만 (${k}칸)`)), ...(top.length > 1 ? [el('option', { value: 'all' }, '적힌 칸 모두')] : []), el('option', { value: '' }, `빈칸에 넣기 (${blank}칸)`), el('option', { value: 'none' }, '적은 회비는 그대로 두기'));
+    was.value = had ? before : top.length ? String(top[0][0]) : 'none';
+    if (was.selectedIndex < 0) was.value = top.length ? String(top[0][0]) : 'none';
+    show();
+  }
+  function show() {
+    const list = cells(), v = calc(amount.value), old = list.reduce((s, c) => s + c.was, 0), late = d.fees.filter((f) => f.from > from.value).length;
+    every.textContent = ids().length < d.members.length ? '모두 고르기' : '모두 빼기';
+    base.querySelector('span').textContent = `${label(from.value)}부터 한 달 회비도 이 금액으로 바꾸기`;
+    sum.textContent = Number.isNaN(v) ? '금액을 숫자로 적어 주세요.' : `${list.length}칸, ${w(old)}에서 ${w(list.length * v)}으로`;
+    more.textContent = [base.querySelector('input').checked && late ? `${label(from.value)} 뒤로 적어 둔 회비 변경 ${late}건은 지워집니다.` : '', v === 0 && list.length ? '0원으로 바꾸면 그 칸의 회비가 지워집니다.' : ''].filter(Boolean).join(' ');
+  }
+  const box = ask('회비 금액 한꺼번에 고치기', [el('div', { class: 'entry' }, field('첫 달', from), field('마지막 달', to)), field('바꿀 칸', was), field('새 금액', amount, '한 칸에 들어갈 금액입니다.'), base, el('div', { class: 'head' }, el('b', {}, '회원'), every), people, sum, more], () => {
+    if (from.value > to.value) throw new Error('마지막 달을 첫 달과 같거나 뒤로 골라 주세요.');
+    const v = readMoney(amount.value, '새 금액', true), fee = base.querySelector('input').checked, start = from.value, list = cells().filter((c) => c.was !== Math.round(v)), oldFees = d.fees.map((f) => ({ ...f }));
+    if (v < 0) throw new Error('새 금액: 0보다 작을 수 없습니다.');
+    if (!list.length && !fee) throw new Error('바뀔 칸이 없습니다. 기간, 바꿀 칸, 회원을 확인해 주세요.');
+    safe = true;
+    act(`회비 금액 ${list.length}칸 한꺼번에 고침`, (x) => { list.forEach((c) => { if (paidIn(x, c.id, c.month) === c.was) setDue(x, c.id, c.month, v); }); if (fee) feeFrom(x, start, Math.round(v)); });
+    toast(list.length ? `회비 ${list.length}칸을 고쳤습니다.` : '한 달 회비를 바꿨습니다.', '되돌리기', () => { safe = true; act('회비 금액 되돌림', (x) => { list.forEach((c) => { if (paidIn(x, c.id, c.month) === Math.round(v)) setDue(x, c.id, c.month, c.was); }); if (fee) x.fees = oldFees; }); });
+  }, null, '고치기');
+  box.addEventListener('change', (e) => { if (e.target !== was && e.target !== amount && !base.contains(e.target)) choices(); else show(); });
+  box.addEventListener('input', show);
+  choices();
 }
 
 // ---------- 수입과 지출 ----------
