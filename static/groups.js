@@ -5,7 +5,7 @@ export const GROUPS = [
   { id: 'eagle', name: '봉명독수리', folder: '3. 봉명독수리' },
   // 서버와 비밀번호가 따로 있는 모임은 주소만 연결합니다.
   { id: 'romantic', name: '낭만1번지 여행스케치', page: 'https://tofustar-code.github.io/romantic/', admin: 'https://tofustar-code.github.io/romantic/admin.html' },
-  { id: 'young', name: '영앤부', folder: '5. 영앤부' },
+  { id: 'young', name: '영앤부', folder: '5. 영앤부', ledger: true },
   { id: 'korean', name: '국어과', folder: '6. 국어과', fee: true },
 ];
 // 표지에서 고르는 모임 색

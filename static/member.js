@@ -1,8 +1,8 @@
 // 회원 로그인과 사진 불러오기. 모임 내용과 사진은 로그인한 뒤에만 서버에서 받습니다.
-import { $, ask, dialog, el, toast } from './common.js?v=13';
-import { named } from './named.js?v=13';
-import { normalize } from './model.js?v=13';
-import { photoLoader } from './photos.js?v=13';
+import { $, ask, dialog, el, toast } from './common.js?v=14';
+import { named } from './named.js?v=14';
+import { normalize } from './model.js?v=14';
+import { photoLoader } from './photos.js?v=14';
 
 // 관리자 화면에서 추가한 모임은 group/?g=모임번호 주소를 씁니다.
 const GROUP = document.documentElement.dataset.group || (/^g[0-9a-f]{8}$/.exec(new URLSearchParams(location.search).get('g')) || [''])[0], KEY = `moim-${GROUP}-token`, BOX = `moim-${GROUP}-pics`, HOME = `moim-${GROUP}-home`, FEE = `moim-${GROUP}-fee2`;
@@ -64,7 +64,7 @@ function loginForm() {
         button.disabled = false;
         button.textContent = second ? '등록하고 들어가기' : '들어가기';
       },
-    }, el('h1', {}, named(document.title)), el('p', {}, '회원만 볼 수 있는 페이지입니다.'), first, error, button);
+    }, el('h1', {}, named(document.title)), el('p', {}, '회원만 볼 수 있는 페이지입니다.'), first, error, button, window.appInstall?.('m-install'));
     document.body.append(form);
     $('input', form).focus();
   });
@@ -116,7 +116,7 @@ export async function enter(draw) {
   if (!GROUP) { document.body.append(el('p', { class: 'm-wait' }, '주소가 올바르지 않습니다. 모임에서 받은 주소로 들어와 주세요.')); return; }
   const open = (home) => {
     document.body.classList.remove('locked');
-    draw({ data: normalize(GROUP, home.data, home.images), me: home.me, rsvp: home.rsvp || [], fee: Boolean(home.fee), preview });
+    draw({ data: normalize(GROUP, home.data, home.images), me: home.me, rsvp: home.rsvp || [], fee: Boolean(home.fee), ledger: Boolean(home.ledger), preview });
   };
   const empty = () => document.body.append(el('p', { class: 'm-wait' }, '아직 올린 내용이 없습니다. 관리자에게 알려 주세요.'));
   const note = el('p', { class: 'm-wait', role: 'status' }, '불러오는 중입니다…');
@@ -146,8 +146,8 @@ export async function enter(draw) {
     }
   } else home = await loginForm();
   if (home.same) {
-    const changed = JSON.stringify(home.rsvp) !== JSON.stringify(saved.rsvp) || Boolean(home.fee) !== Boolean(saved.fee);
-    home = { ...saved, rsvp: home.rsvp, me: home.me, fee: home.fee };
+    const changed = JSON.stringify(home.rsvp) !== JSON.stringify(saved.rsvp) || Boolean(home.fee) !== Boolean(saved.fee) || Boolean(home.ledger) !== Boolean(saved.ledger);
+    home = { ...saved, rsvp: home.rsvp, me: home.me, fee: home.fee, ledger: home.ledger };
     store(home);
     if (changed) open(home);
     return;
@@ -198,6 +198,27 @@ export async function enterFee(draw) {
     if (e.status === 401 && !admin) return leave();
     if (saved?.data) toast('새 내용을 확인하지 못했습니다. 저장해 둔 내용을 보여 드립니다.');
     note.textContent = e.status === 404 ? '회비 기능을 준비하고 있습니다. 관리자가 서버를 새 버전으로 배포하면 열립니다.' : e.message;
+  }
+}
+// ---------- 가계부 ----------
+// 가계부 화면(gagyebu.html)이 씁니다. 금액은 기기에 남기지 않고 열 때마다 새로 받습니다.
+export async function enterLedger(draw) {
+  const key = () => sessionStorage.getItem('moim-admin') || '', admin = location.hash === '#admin' && Boolean(key());
+  const read = (year) => (admin ? ask('admin/ledger', { group: GROUP, year }, { admin: key() }) : api('ledger', { year }));
+  const note = el('p', { class: 'm-wait', role: 'status' }, '불러오는 중입니다…');
+  if (admin) $('#account').hidden = true;
+  else if (!token()) { const home = await loginForm(); store(home); setupAccount(home.me.name); } else if (stored()) setupAccount(stored().me.name);
+  document.body.append(note);
+  try {
+    const got = await read(0);
+    if (!got.data) throw new Error('아직 가계부를 연결하지 않았습니다. 모임 관리의 가계부에서 연결해 주세요.');
+    if (!admin && !$('#account').textContent) setupAccount(got.me.name);
+    note.remove();
+    document.body.classList.remove('locked');
+    draw(got.data, async (year) => { try { return (await read(year)).data; } catch (e) { if (e.status === 401 && !admin) return leave(); throw e; } });
+  } catch (e) {
+    if (e.status === 401 && !admin) return leave();
+    note.replaceChildren(e.message, el('br'), el('a', { href: './' }, '모임 화면으로'));
   }
 }
 function adminAgain() {

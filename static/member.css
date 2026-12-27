@@ -11,6 +11,7 @@
 .m-error{margin:0 0 14px;color:#b01f1f;font-weight:600}
 .m-gate button,.m-dialog button{min-height:46px;padding:0 18px;border:1px solid #8b9197;border-radius:12px;background:#fff;color:#1d2125;font-size:16px;line-height:1.2;font-family:inherit;font-weight:600;cursor:pointer}
 .m-gate button.m-main,.m-dialog button.m-main{border-color:var(--main,#234b43);background:var(--main,#234b43);color:#fff}.m-gate .m-main{width:100%}
+.m-gate .m-install{width:100%;margin-top:10px}
 .m-gate button:disabled,.m-dialog button:disabled{opacity:.6}
 .m-gate [hidden],.m-dialog [hidden]{display:none}
 .m-dialog{box-sizing:border-box;width:min(480px,calc(100vw - 24px));max-height:calc(100dvh - 24px);border:0;border-radius:22px;padding:28px}.m-dialog::backdrop{background:#0008}
