@@ -1,10 +1,10 @@
 // 백업과 복원: 이전 내용, 사진까지 담은 백업 파일, 처음 자료 폴더
-import { $, el, toast } from './common.js?v=19';
-import { api, route, setState, when, working } from './admin.js?v=19';
-import { load } from './editor.js?v=19';
-import { normalize } from './model.js?v=19';
-import { clean } from './fee-model.js?v=19';
-import { pool, readData, uploadPhotos, usedImages } from './upload.js?v=19';
+import { $, el, toast } from './common.js?v=20';
+import { api, route, setState, when, working } from './admin.js?v=20';
+import { load } from './editor.js?v=20';
+import { normalize } from './model.js?v=20';
+import { clean } from './fee-model.js?v=20';
+import { pool, readData, uploadPhotos, usedImages } from './upload.js?v=20';
 
 // 글, 사진, 회비를 파일 하나로 내려받습니다. 받지 못한 사진 수를 돌려줍니다.
 export async function saveBackup(g, data, tell) {
@@ -82,5 +82,5 @@ export async function backupTab(g) {
       el('div', { class: 'row' }, has && el('button', { type: 'button', class: 'main', onclick: download }, '백업 내려받기'), el('button', { type: 'button', onclick: () => file.click() }, '백업 파일로 복원'), file), say),
     el('section', { class: 'panel' }, el('h2', {}, '이전 내용'), el('p', {}, '저장할 때마다 바로 앞의 내용을 남깁니다. 최근 20번까지 되돌릴 수 있습니다.'),
       versions.length ? el('ul', { class: 'items' }, versions.map((v) => el('li', {}, el('div', { class: 'what' }, `${when(v.at)}에 저장한 내용`), el('button', { type: 'button', onclick: back(v) }, '되돌리기')))) : el('p', { class: 'hint' }, '아직 없습니다.')),
-    g.folder && el('section', { class: 'panel' }, el('h2', {}, '폴더에서 가져오기'), el('p', {}, `처음 자료를 넣을 때만 씁니다. PC의 6. 모임 > ${g.folder} 폴더를 통째로 고르면 지금 내용이 폴더의 내용으로 바뀝니다.`), el('button', { type: 'button', onclick: () => folder.click() }, '폴더 고르기'), folder)].filter(Boolean);
+    g.folder && el('section', { class: 'panel' }, el('h2', {}, '폴더에서 가져오기'), el('p', {}, `처음 자료를 넣을 때만 씁니다. PC의 6. 모임 > 1. 모임별 자료 > ${g.folder} 폴더를 통째로 고르면 지금 내용이 폴더의 내용으로 바뀝니다.`), el('button', { type: 'button', onclick: () => folder.click() }, '폴더 고르기'), folder)].filter(Boolean);
 }

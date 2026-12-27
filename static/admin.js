@@ -1,15 +1,16 @@
 // 모임 관리: 첫 화면, 회원, 백업. 게시물 편집은 editor.js에 있습니다.
-import { $, ask, dialog, el, toast } from './common.js?v=19';
-import { ARTS, COLORS, GROUPS } from './groups.js?v=19';
-import { photoLoader } from './photos.js?v=19';
-import { contentTab, load } from './editor.js?v=19';
-import { backupTab, saveBackup } from './backup.js?v=19';
-import { blank } from './fee-model.js?v=19';
-import { qrSvg } from './qr.js?v=19';
-import { feeTab } from './admin-fee.js?v=19';
-import { ledgerTab } from './admin-ledger.js?v=19';
+import { $, ask, dialog, el, toast } from './common.js?v=20';
+import { ARTS, COLORS, GROUPS } from './groups.js?v=20';
+import { photoLoader } from './photos.js?v=20';
+import { contentTab, load } from './editor.js?v=20';
+import { backupTab, saveBackup } from './backup.js?v=20';
+import { blank } from './fee-model.js?v=20';
+import { qrSvg } from './qr.js?v=20';
+import { feeTab } from './admin-fee.js?v=20';
+import { ledgerTab } from './admin-ledger.js?v=20';
+import { almanacTab } from './almanac.js?v=20';
 
-const KEY = 'moim-admin', TABS = [['content', '내용 편집'], ['members', '회원'], ['backup', '백업과 복원']];
+const KEY = 'moim-admin', TABS = [['content', '내용 편집'], ['members', '회원'], ['almanac', '연감'], ['backup', '백업과 복원']];
 let state = null, turn = 0;
 export const api = async (action, body) => {
   try { return await ask(`admin/${action}`, body, { admin: sessionStorage.getItem(KEY) || '' }); } catch (e) {
@@ -78,7 +79,7 @@ export async function route() {
   const info = state.groups.find((x) => x.id === g.id);
   if (!info) return body.replaceChildren(oldServer());
   try {
-    const parts = await (tab === 'members' ? membersTab(g, info) : tab === 'fee' && g.fee ? feeTab(g, info) : tab === 'ledger' && g.ledger ? ledgerTab(g, info, state.version >= 7, setState) : tab === 'backup' ? backupTab(g) : contentTab(g));
+    const parts = await (tab === 'members' ? membersTab(g, info) : tab === 'fee' && g.fee ? feeTab(g, info) : tab === 'ledger' && g.ledger ? ledgerTab(g, info, state.version >= 7, setState) : tab === 'backup' ? backupTab(g) : tab === 'almanac' ? almanacTab(g) : contentTab(g));
     if (my === turn) body.replaceChildren(...[parts].flat());
   } catch (e) { if (my === turn) body.replaceChildren(el('p', { class: 'm-error', role: 'alert' }, e.message)); }
 }

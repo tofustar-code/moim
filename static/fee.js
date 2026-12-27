@@ -1,9 +1,9 @@
 // 회비 화면. 고사모와 사랑나라가 함께 쓰고, 모임에 따라 정산 방식이 다릅니다.
-import { $, dialog, dress, el, toast } from './common.js?v=19';
-import { WHICH, enterFee } from './member.js?v=19';
-import { dayText, toDay } from './model.js?v=19';
-import { KINDS, SHOW, SHOW_FIRST, SUBS, addMonth, audit, balance, balanceAt, byKind, calc, clean, dayNow, duesIn, duesToFix, eventSum, feeAt, feeFrom, goneIn, guessKind, guessSub, heads, isOn, ledger, monthNow, newId, owed, paidIn, setDue, won, yearly, years } from './fee-model.js?v=19';
-import { average, stale } from './rates.js?v=19';
+import { $, dialog, dress, el, toast } from './common.js?v=20';
+import { WHICH, enterFee } from './member.js?v=20';
+import { dayText, toDay } from './model.js?v=20';
+import { KINDS, SHOW, SHOW_FIRST, SUBS, addMonth, audit, balance, balanceAt, byKind, calc, clean, dayNow, duesIn, duesToFix, eventSum, feeAt, feeFrom, goneIn, guessKind, guessSub, heads, isOn, ledger, monthNow, newId, owed, paidIn, setDue, won, yearly, years } from './fee-model.js?v=20';
+import { average, stale } from './rates.js?v=20';
 
 const GROUP = document.documentElement.dataset.group, TRIP = GROUP === 'sarang'; // 사랑나라는 모든 정산이 여행입니다
 let NAME = document.title.replace(' 회비', '');
