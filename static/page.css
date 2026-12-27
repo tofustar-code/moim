@@ -4,7 +4,7 @@
 [data-group=sarang]{--main:#8c3a2e;--art:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 60' width='120' height='60'%3E%3Cg fill='none' stroke='%23fff' stroke-width='2' opacity='.24'%3E%3Cpath d='M0 60a60 60 0 0 1 120 0M15 60a45 45 0 0 1 90 0M30 60a30 30 0 0 1 60 0M45 60a15 15 0 0 1 30 0'/%3E%3C/g%3E%3C/svg%3E") 50% 100%/120px}
 [data-group=korean]{--main:#5b3a66;--art:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 44' width='120' height='44'%3E%3Cg fill='none' stroke='%23fff' stroke-width='1.5' opacity='.13'%3E%3Crect x='0' y='7' width='30' height='30'/%3E%3Crect x='30' y='7' width='30' height='30'/%3E%3Crect x='60' y='7' width='30' height='30'/%3E%3Crect x='90' y='7' width='30' height='30'/%3E%3Cpath d='M0 .75h120'/%3E%3C/g%3E%3C/svg%3E") 0 0/120px}
 [data-group=eagle]{--main:#3a4a5e;--art:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 420' width='1200' height='420'%3E%3Cg fill='%23fff'%3E%3Cpath opacity='.13' transform='translate(500 190) rotate(-12) scale(2.6)' d='M0 -6C-14 -34 -52 -58 -112 -64C-92 -54 -86 -48 -80 -41L-100 -42C-82 -34 -76 -29 -70 -22L-86 -22C-58 -10 -34 -2 -14 6L-10 28L0 21L10 28L14 6C34 -2 58 -10 86 -22L70 -22C76 -29 82 -34 100 -42L80 -41C86 -48 92 -54 112 -64C52 -58 14 -34 0 -6z'/%3E%3Cpath opacity='.16' transform='translate(150 92) rotate(8) scale(.8)' d='M0 -6C-14 -34 -52 -58 -112 -64C-92 -54 -86 -48 -80 -41L-100 -42C-82 -34 -76 -29 -70 -22L-86 -22C-58 -10 -34 -2 -14 6L-10 28L0 21L10 28L14 6C34 -2 58 -10 86 -22L70 -22C76 -29 82 -34 100 -42L80 -41C86 -48 92 -54 112 -64C52 -58 14 -34 0 -6z'/%3E%3Cpath opacity='.16' transform='translate(960 90) rotate(-8) scale(.7)' d='M0 -6C-14 -34 -52 -58 -112 -64C-92 -54 -86 -48 -80 -41L-100 -42C-82 -34 -76 -29 -70 -22L-86 -22C-58 -10 -34 -2 -14 6L-10 28L0 21L10 28L14 6C34 -2 58 -10 86 -22L70 -22C76 -29 82 -34 100 -42L80 -41C86 -48 92 -54 112 -64C52 -58 14 -34 0 -6z'/%3E%3C/g%3E%3Cg fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' opacity='.2'%3E%3Cpath d='M0 330q300-90 620-30t580-50M80 372q320-60 560-20t420-20'/%3E%3C/g%3E%3C/svg%3E") 50% 50%/max(1200px,100%) auto no-repeat}
-[data-group=young]{--main:#1f3f73;--sun:#ffd43b;--red:#c3162f;--tint:#fff7dc;--art:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2796%27%20height%3D%2796%27%20viewBox%3D%270%200%2096%2096%27%3E%3Cg%20fill%3D%27none%27%20stroke%3D%27%23c98a00%27%20stroke-width%3D%272%27%20opacity%3D%27.3%27%3E%3Ccircle%20cx%3D%270%27%20cy%3D%270%27%20r%3D%2748%27%2F%3E%3Ccircle%20cx%3D%2796%27%20cy%3D%270%27%20r%3D%2748%27%2F%3E%3Ccircle%20cx%3D%270%27%20cy%3D%2796%27%20r%3D%2748%27%2F%3E%3Ccircle%20cx%3D%2796%27%20cy%3D%2796%27%20r%3D%2748%27%2F%3E%3Ccircle%20cx%3D%2748%27%20cy%3D%2748%27%20r%3D%2748%27%2F%3E%3Ccircle%20cx%3D%2748%27%20cy%3D%270%27%20r%3D%2748%27%2F%3E%3Ccircle%20cx%3D%270%27%20cy%3D%2748%27%20r%3D%2748%27%2F%3E%3Ccircle%20cx%3D%2796%27%20cy%3D%2748%27%20r%3D%2748%27%2F%3E%3Ccircle%20cx%3D%2748%27%20cy%3D%2796%27%20r%3D%2748%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") 50% 0/96px}
+[data-group=young]{--main:#26292e;--sun:#ffd43b;--red:#c3162f;--tint:#f6f6f4;--page:#fff;--bg:#f6f6f4;--line:#e4e4e0;--art:linear-gradient(#0000,#0000)}
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth;scroll-padding-top:76px}
 body{margin:0;background:var(--page);color:var(--ink);font:17px/1.65 "Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
@@ -88,15 +88,36 @@ footer{background:var(--main);color:#fff}footer .wrap{display:flex;justify-conte
 :focus-visible{outline-color:var(--main)}.cover :focus-visible,footer :focus-visible{outline-color:#fff}
 
 /* 富 도장. 제목, 머리글, 바닥글, 로그인 화면에서 함께 씁니다 */
-.seal{display:inline-grid;place-items:center;width:1.24em;height:1.24em;border-radius:.2em;background:#c3162f;color:#fff;font-size:.82em;font-weight:900;line-height:1;letter-spacing:0;vertical-align:-.12em;rotate:-4deg}
-/* 영앤부: 해처럼 밝은 노랑(Young), 엽전이 이어진 무늬와 붉은 도장(富) */
-[data-group=young] .locked{background:var(--art),var(--sun)}
-[data-group=young] header{background:var(--sun);border-bottom-color:#1d212526}
-[data-group=young] .cover{background:var(--art),var(--sun);color:var(--ink)}
-[data-group=young] .cover h1{font-size:clamp(58px,10vw,132px);line-height:1.12}
-[data-group=young] .since{border-color:var(--ink);background:#fff}
-[data-group=young] .cover figure img{box-shadow:0 26px 40px -26px #5c3d00}
-[data-group=young] .cover :focus-visible{outline-color:var(--ink)}
-[data-group=young] :is(.dday,.tag){background:var(--red)}
-[data-group=young] .part h2::after{content:"";display:block;width:44px;height:8px;margin-top:8px;border-radius:4px;background:var(--sun)}
-[data-group=young] .link-list a:not(:hover){background:#ffeb9c}
+.seal{display:inline-grid;place-items:center;width:1.24em;height:1.24em;border-radius:.16em;background:#c3162f;color:#fff;font-size:.76em;font-weight:700;line-height:1;letter-spacing:0;vertical-align:-.06em}
+/* 영앤부: 흰 바탕과 검은 글씨. 색은 붉은 도장(富) 하나와 맨 위의 노란 줄(Young)에만 씁니다 */
+[data-group=young] .locked{background:var(--tint)}
+[data-group=young] .m-gate{box-shadow:none;border:1px solid var(--line);border-top:4px solid var(--sun);border-radius:14px}
+[data-group=young] .m-gate h1{font-weight:700;letter-spacing:-.035em}
+[data-group=young] header{border-top:4px solid var(--sun)}
+[data-group=young] .m-account{border-color:var(--line)}
+[data-group=young] .cover{background:none;color:var(--ink)}
+[data-group=young] .cover:not(.fee-top) .wrap{padding-block:88px 96px;gap:40px 72px}
+[data-group=young] .cover h1{font-size:clamp(44px,6vw,76px);font-weight:700;line-height:1.15;letter-spacing:-.045em}
+[data-group=young] h1+p{color:var(--soft)}
+[data-group=young] .since{margin-top:20px;padding:0;border:0;color:var(--soft);font-size:17px}
+[data-group=young] .cover figure img{border:0;border-radius:10px;box-shadow:none;rotate:none}
+[data-group=young] figcaption{color:var(--soft)}
+[data-group=young] .cover :focus-visible,[data-group=young] footer :focus-visible{outline-color:var(--ink)}
+[data-group=young] .part:not(.cover){background:none}
+[data-group=young] .part>.wrap{border-top:1px solid var(--line);padding-top:56px}
+[data-group=young] .part{padding-block:0 72px}
+[data-group=young] h2{font-size:26px;font-weight:700}
+[data-group=young] .dday{margin-bottom:6px;padding:0;background:none;color:var(--red)}[data-group=young] .tag{padding:0;background:none;color:var(--red);font-weight:600}
+[data-group=young] .next{border-radius:14px;box-shadow:0 0 0 1px var(--line)}
+[data-group=young] .next h3{font-size:clamp(24px,3vw,32px);font-weight:700}
+[data-group=young] .rsvp{border-top:1px solid var(--line)}[data-group=young] .rsvp::before,[data-group=young] .rsvp::after{display:none}
+[data-group=young] .post{padding-inline:0;border-radius:0;box-shadow:none;border-bottom:1px solid var(--line)}[data-group=young] .post+.post{margin-top:0}
+[data-group=young] .link-list a{align-content:center;min-height:76px;border-radius:12px;background:#fff;box-shadow:inset 0 0 0 1px var(--line)}
+[data-group=young] .link-list a:hover{background:var(--tint);color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}[data-group=young] .link-list a:hover span{color:var(--soft)}[data-group=young] .link-list b{font-size:18px}
+[data-group=young] :is(.group h3,.years h3){font-size:22px;font-weight:700;letter-spacing:-.02em;color:var(--ink)}[data-group=young] .years h3{border-bottom:1px solid var(--ink)}
+[data-group=young] .pic{border:0;border-radius:10px;box-shadow:none}[data-group=young] .zoom{right:10px;bottom:10px}
+@media(hover:hover){[data-group=young] .grid li:hover .pic{rotate:none;translate:none;opacity:.88}}
+[data-group=young] :is(.more,.rsvp button,.chips button,.wide,.tools input){border-color:#8b9197;border-radius:10px;font-weight:500}
+[data-group=young] footer{background:none;color:var(--soft);font-size:15px}[data-group=young] footer .wrap{border-top:1px solid var(--line)}
+@media(max-width:860px){[data-group=young] .cover:not(.fee-top) .wrap{padding-block:56px 60px;gap:32px}[data-group=young] .part{padding-block:0 52px}[data-group=young] .part>.wrap{padding-top:40px}}
+@media(max-width:640px){[data-group=young] h2{font-size:23px}[data-group=young] .link-list{grid-template-columns:repeat(2,minmax(0,1fr))}}

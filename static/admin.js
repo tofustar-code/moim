@@ -1,12 +1,12 @@
 // 모임 관리: 첫 화면, 회원, 백업. 게시물 편집은 editor.js에 있습니다.
-import { $, ask, dialog, el, toast } from './common.js?v=14';
-import { GROUPS } from './groups.js?v=14';
-import { photoLoader } from './photos.js?v=14';
-import { contentTab, load } from './editor.js?v=14';
-import { backupTab, saveBackup } from './backup.js?v=14';
-import { qrSvg } from './qr.js?v=14';
-import { feeTab } from './admin-fee.js?v=14';
-import { ledgerTab } from './admin-ledger.js?v=14';
+import { $, ask, dialog, el, toast } from './common.js?v=15';
+import { GROUPS } from './groups.js?v=15';
+import { photoLoader } from './photos.js?v=15';
+import { contentTab, load } from './editor.js?v=15';
+import { backupTab, saveBackup } from './backup.js?v=15';
+import { qrSvg } from './qr.js?v=15';
+import { feeTab } from './admin-fee.js?v=15';
+import { ledgerTab } from './admin-ledger.js?v=15';
 
 const KEY = 'moim-admin', TABS = [['content', '내용 편집'], ['members', '회원'], ['backup', '백업과 복원']];
 let state = null, turn = 0;

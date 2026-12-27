@@ -1,8 +1,8 @@
 // 회원 로그인과 사진 불러오기. 모임 내용과 사진은 로그인한 뒤에만 서버에서 받습니다.
-import { $, ask, dialog, el, toast } from './common.js?v=14';
-import { named } from './named.js?v=14';
-import { normalize } from './model.js?v=14';
-import { photoLoader } from './photos.js?v=14';
+import { $, ask, dialog, el, toast } from './common.js?v=15';
+import { named } from './named.js?v=15';
+import { normalize } from './model.js?v=15';
+import { photoLoader } from './photos.js?v=15';
 
 // 관리자 화면에서 추가한 모임은 group/?g=모임번호 주소를 씁니다.
 const GROUP = document.documentElement.dataset.group || (/^g[0-9a-f]{8}$/.exec(new URLSearchParams(location.search).get('g')) || [''])[0], KEY = `moim-${GROUP}-token`, BOX = `moim-${GROUP}-pics`, HOME = `moim-${GROUP}-home`, FEE = `moim-${GROUP}-fee2`;
