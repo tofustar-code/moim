@@ -1,9 +1,9 @@
 // 게시물 편집: 영역마다 추가, 수정, 삭제, 순서 바꾸기. 저장하면 회원 화면에 바로 나옵니다.
-import { $, dialog, el, toast } from './common.js?v=20';
-import { ARTS, COLORS, SECTIONS } from './groups.js?v=20';
-import { asDate, dayText, isFull, newId, newest, normalize, posCss, posOf, toDay, today } from './model.js?v=20';
-import { api, pictures, route, savedAt, setState, working } from './admin.js?v=20';
-import { uploadPhotos } from './upload.js?v=20';
+import { $, dialog, el, toast } from './common.js?v=21';
+import { ARTS, COLORS, SECTIONS } from './groups.js?v=21';
+import { asDate, dayText, isFull, newId, newest, normalize, posCss, posOf, toDay, today } from './model.js?v=21';
+import { api, pictures, route, savedAt, setState, working } from './admin.js?v=21';
+import { uploadPhotos } from './upload.js?v=21';
 
 const POS = { img: 'pos', img2: 'pos2', img3: 'pos3' }; // 표지 사진과 보일 부분
 // 입력 칸: [이름, 제목, 종류, 설명]
@@ -213,14 +213,14 @@ function formDialog(title, content, onsave) {
 function edit(kind, x) {
   const k = KINDS[kind], now = x || (['notices', 'photos', 'records'].includes(kind) ? { date: dayNow() } : {}), fields = k.fields.filter((f) => f[2] !== 'art' || g.added).map((f) => field(f, now[f[0]]));
   formDialog(x ? `${k.one} 수정` : `${k.one} 추가`, fields.map((f) => f.node), async (form, say) => {
-    const next = { ...x, id: x?.id || newId() };
+    const next = { ...x, id: x?.id || newId(), ...(!x && { added: dayNow() }) }; // added: 회원 화면에서 7일 동안 new를 붙이는 기준
     for (const f of fields) next[f.key] = f.read(form);
     if (kind === 'schedule' && next.end) { if (!isFull(next.start) || !isFull(next.end)) throw new Error('마지막 날을 적으려면 날짜를 모두 2026-10-09처럼 적어 주세요.'); if (next.end < next.start) throw new Error('마지막 날이 시작하는 날보다 빠릅니다.'); }
     if (kind === 'cover' && next.since && !isFull(next.since)) throw new Error('모임을 시작한 날은 2005-02-20처럼 적어 주세요.');
     const picked = fields.filter((f) => f.file?.());
     if (picked.length) { const { ids } = await uploadPhotos(api, picked.map((f) => f.file()), say, kind === 'cover'); picked.forEach((f, i) => { next[f.key] = ids[i]; }); }
     for (const f of fields) if (f.pos) { const v = f.pos(); if (v && next[f.key]) next[POS[f.key]] = v; else delete next[POS[f.key]]; }
-    if (kind === 'cover') { delete next.id; if (next.img !== d.cover.img) next.alt = ''; }
+    if (kind === 'cover') { delete next.id; delete next.added; if (next.img !== d.cover.img) next.alt = ''; }
     say('저장하는 중…');
     await save(change((n) => { if (kind === 'cover') n.cover = next; else if (x) n[kind] = n[kind].map((y) => (y.id === x.id ? next : y)); else if (ORDERED.has(kind)) n[kind].push(next); else n[kind].unshift(next); }), '저장했습니다. 회원 화면에 바로 나옵니다.');
   });
@@ -236,7 +236,7 @@ function many() {
     const titles = files.map((_, i) => el('input', { maxlength: 200, placeholder: '제목', 'aria-label': `${i + 1}번째 사진 제목` }));
     const w = formDialog(`사진 ${files.length}장 올리기`, [el('p', {}, '아래 내용은 모든 사진에 똑같이 들어갑니다. 올린 뒤 하나씩 고칠 수 있습니다.'), common.map((f) => f.node), el('ul', { class: 'items' }, files.map((_, i) => el('li', {}, el('img', { src: urls[i], alt: '', class: 'thumb' }), el('div', { class: 'what m-field' }, titles[i]))))], async (form, say) => {
       const same = Object.fromEntries(common.map((f) => [f.key, f.read(form)])), { ids } = await uploadPhotos(api, files, say);
-      await save(change((n) => n.photos.unshift(...ids.map((img, i) => ({ id: newId(), img, title: titles[i].value.trim(), ...same })))), `사진 ${files.length}장을 올렸습니다.`);
+      await save(change((n) => n.photos.unshift(...ids.map((img, i) => ({ id: newId(), added: dayNow(), img, title: titles[i].value.trim(), ...same })))), `사진 ${files.length}장을 올렸습니다.`);
     });
     w.addEventListener('close', () => urls.forEach((u) => URL.revokeObjectURL(u)));
   } });

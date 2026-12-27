@@ -66,6 +66,9 @@ summary{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;min-height:6
 summary::after{content:"";width:9px;height:9px;border:solid var(--soft);border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 6px 4px 0}[open]>summary::after{transform:rotate(-135deg);margin:4px 6px 0 0}
 summary b{font-size:18px}summary time,summary:not(:has(time))::after{margin-left:auto;color:var(--soft);font-size:15px}
 .tag{padding:1px 8px;border-radius:10px;background:var(--main);color:#fff;font-size:14px}
+/* 제목이 길어도 화살표가 혼자 아랫줄로 떨어지지 않게 오른쪽에 둡니다 */
+.post summary{position:relative;padding-right:28px}.post summary::after{position:absolute;right:0;top:24px}
+.new{font-style:normal;font-weight:600;white-space:nowrap}:is(#go summary,#go>a) .new{padding:0 8px;background:#fff;color:var(--main)}
 .post>div{display:grid;justify-items:start;gap:16px;padding:4px 0 28px;max-width:760px}.post img{max-height:560px;border-radius:10px}
 
 

@@ -1,14 +1,14 @@
 // 모임 관리: 첫 화면, 회원, 백업. 게시물 편집은 editor.js에 있습니다.
-import { $, ask, dialog, el, toast } from './common.js?v=20';
-import { ARTS, COLORS, GROUPS } from './groups.js?v=20';
-import { photoLoader } from './photos.js?v=20';
-import { contentTab, load } from './editor.js?v=20';
-import { backupTab, saveBackup } from './backup.js?v=20';
-import { blank } from './fee-model.js?v=20';
-import { qrSvg } from './qr.js?v=20';
-import { feeTab } from './admin-fee.js?v=20';
-import { ledgerTab } from './admin-ledger.js?v=20';
-import { almanacTab } from './almanac.js?v=20';
+import { $, ask, dialog, el, toast } from './common.js?v=21';
+import { ARTS, COLORS, GROUPS } from './groups.js?v=21';
+import { photoLoader } from './photos.js?v=21';
+import { contentTab, load } from './editor.js?v=21';
+import { backupTab, saveBackup } from './backup.js?v=21';
+import { blank } from './fee-model.js?v=21';
+import { qrSvg } from './qr.js?v=21';
+import { feeTab } from './admin-fee.js?v=21';
+import { ledgerTab } from './admin-ledger.js?v=21';
+import { almanacTab } from './almanac.js?v=21';
 
 const KEY = 'moim-admin', TABS = [['content', '내용 편집'], ['members', '회원'], ['almanac', '연감'], ['backup', '백업과 복원']];
 let state = null, turn = 0;

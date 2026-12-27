@@ -1,13 +1,15 @@
 // 회원 화면. 모든 모임이 이 파일 하나를 함께 쓰고, 내용은 관리자 화면에서 고칩니다.
-import { $, dress, el, esc, link, toast } from './common.js?v=20';
-import { named } from './named.js?v=20';
-import { GROUPS, SECTIONS } from './groups.js?v=20';
-import { WHICH, enter, photoUrl, sendRsvp, watchPhotos } from './member.js?v=20';
-import { FEE_GROUPS, asDate, dayText, isFull, newest, today, posCss, sortLinks } from './model.js?v=20';
+import { $, dress, el, esc, link, toast } from './common.js?v=21';
+import { named } from './named.js?v=21';
+import { GROUPS, SECTIONS } from './groups.js?v=21';
+import { WHICH, enter, photoUrl, sendRsvp, watchPhotos } from './member.js?v=21';
+import { FEE_GROUPS, asDate, dayText, isFull, newest, today, posCss, sortLinks } from './model.js?v=21';
 
 const out = 'target="_blank" rel="noopener noreferrer"', DAY = 864e5, FIRST_PHOTOS = 12, FIRST_YEARS = 4;
 const pic = (id, alt = '', full = false, pos = '') => `<img ${pos ? `data-pos="${esc(pos)}"` : ''} data-photo="${esc(id)}" ${full ? `data-full="${full}"` : ''} alt="${esc(alt)}" decoding="async">`;
 const more = (u, label) => (u ? `<a class="more" href="${link(u)}" ${out}>${label}</a>` : '');
+// 넣은 지 7일이 안 된 글, 바로가기, 사진, 기록에 붙는 new. 예전에 넣은 공지는 적힌 날짜로 봅니다
+const newTag = (day) => { const n = isFull(day) ? Math.round((today() - asDate(day)) / DAY) : -1; return n >= 0 && n < 7 ? ' <em class="tag new">new</em>' : ''; };
 let data, me, rsvp, preview, fee, ledger;
 const view = { filter: '', word: '', all: false, kind: '', years: false }; // 골라 보기 상태
 
@@ -55,7 +57,7 @@ function calendarFile(s) {
 }
 
 // ---------- 공지, 안내, 바로가기 ----------
-const post = (n, open) => `<details class="post"${open ? ' open' : ''}><summary><b>${esc(n.title)}</b>${n.pin ? '<span class="tag">중요</span>' : ''}${n.date ? `<time>${dayText(n.date)}</time>` : ''}</summary>
+const post = (n, open) => `<details class="post"${open ? ' open' : ''}><summary><b>${esc(n.title)}</b>${n.pin ? '<span class="tag">중요</span>' : ''}${newTag(n.added || n.date)}${n.date ? `<time>${dayText(n.date)}</time>` : ''}</summary>
   <div>${n.img ? pic(n.img, '', true) : ''}${n.body ? `<p class="text">${esc(n.body)}</p>` : ''}${more(n.url, '자세히 보기')}</div></details>`;
 const notices = () => [...data.notices].sort((a, b) => Boolean(b.pin) - Boolean(a.pin) || newest(a, b)).map((n, i) => post(n, i === 0)).join('');
 const pages = () => data.pages.map((p) => post(p)).join('');
@@ -75,9 +77,9 @@ function linkList() {
 }
 // 상단 오른쪽에 모읍니다. 두 개까지는 버튼으로 바로 보이고, 셋부터는 '바로가기'를 눌러 펼칩니다.
 function drawGo(section) {
-  const list = section.hidden ? [] : linkList(), a = (l) => `<a href="${l.own || link(l.url)}" ${l.own ? '' : out}><b>${esc(l.name)}</b>${l.note && list.length > 2 ? `<span>${esc(l.note)}</span>` : ''}</a>`;
+  const list = section.hidden ? [] : linkList(), a = (l) => `<a href="${l.own || link(l.url)}" ${l.own ? '' : out}><b>${esc(l.name)}${newTag(l.added)}</b>${l.note && list.length > 2 ? `<span>${esc(l.note)}</span>` : ''}</a>`;
   $('#go').hidden = !list.length;
-  $('#go').innerHTML = list.length > 2 ? `<details><summary>${esc(nameOf(section))}</summary><ul>${list.map((l) => `<li>${a(l)}</li>`).join('')}</ul></details>` : list.map(a).join('');
+  $('#go').innerHTML = list.length > 2 ? `<details><summary>${esc(nameOf(section))}${list.map((l) => newTag(l.added)).find(Boolean) || ''}</summary><ul>${list.map((l) => `<li>${a(l)}</li>`).join('')}</ul></details>` : list.map(a).join('');
 }
 const closeGo = (back) => { const d = $('#go details[open]'); if (d) { d.open = false; if (back) $('summary', d).focus(); } };
 document.addEventListener('click', (e) => { if (!e.target.closest('#go summary')) closeGo(); });
@@ -111,7 +113,7 @@ function photoList() {
 function card(p) {
   const label = esc(p.title || '사진'), n = shown.indexOf(p), info = [dayText(p.date), p.place].filter(Boolean).join(', ');
   const open = p.url ? `<a class="pic" href="${link(p.url)}" ${out} aria-label="${label}, 게시물 열기">${pic(p.img)}</a><button type="button" class="zoom" data-zoom="${n}" aria-label="${label}, 크게 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></button>` : `<button type="button" class="pic" data-zoom="${n}" aria-label="${label}, 크게 보기">${pic(p.img)}</button>`;
-  return `<li${p.big ? ' class="big"' : p.wide ? ' class="broad"' : ''}><div class="box">${p.big || p.wide ? open.replace('data-photo', 'data-full data-photo') : open}</div><b>${label}</b>${info ? `<small>${esc(info)}</small>` : ''}${p.url2 ? `<a class="second" href="${link(p.url2)}" ${out}>${esc(p.title2 || '관련 게시물')}</a>` : ''}</li>`;
+  return `<li${p.big ? ' class="big"' : p.wide ? ' class="broad"' : ''}><div class="box">${p.big || p.wide ? open.replace('data-photo', 'data-full data-photo') : open}</div><b>${label}${newTag(p.added)}</b>${info ? `<small>${esc(info)}</small>` : ''}${p.url2 ? `<a class="second" href="${link(p.url2)}" ${out}>${esc(p.title2 || '관련 게시물')}</a>` : ''}</li>`;
 }
 function zoom(at) {
   const img = el('img', { alt: '' }), title = el('b'), info = el('span'), go = el('a', { target: '_blank', rel: 'noopener noreferrer' }, '게시물 보기');
@@ -146,7 +148,7 @@ function records() {
   const kinds = [...new Set(data.records.map((r) => r.kind).filter(Boolean))];
   const list = [...data.records].sort(newest).filter((r) => !view.kind || r.kind === view.kind), years = [...new Set(list.map((r) => (r.date || '').slice(0, 4)))];
   return chips('kind', [['', '전체'], ...kinds.map((k) => [k, k])], view.kind) + `<div class="years">${(view.years ? years : years.slice(0, FIRST_YEARS)).map((y) => `<div><h3>${y || '그 밖의 기록'}</h3><ul>${list.filter((r) => (r.date || '').slice(0, 4) === y).map((r) => {
-    const [, m, d] = (r.date || '').split('-').map(Number), in_ = `<time>${m ? `${m}. ${d ? `${d}.` : ''}` : ''}</time><b>${esc(r.title)}</b>${r.kind ? `<span>${esc(r.kind)}</span>` : ''}`;
+    const [, m, d] = (r.date || '').split('-').map(Number), in_ = `<time>${m ? `${m}. ${d ? `${d}.` : ''}` : ''}</time><b>${esc(r.title)}${newTag(r.added)}</b>${r.kind ? `<span>${esc(r.kind)}</span>` : ''}`;
     return `<li>${r.url ? `<a href="${link(r.url)}" ${out}>${in_}</a>` : `<div>${in_}</div>`}</li>`;
   }).join('')}</ul></div>`).join('')}</div>${!view.years && years.length > FIRST_YEARS ? '<button type="button" class="wide" id="all-years">이전 기록 더 보기</button>' : ''}`;
 }
