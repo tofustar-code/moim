@@ -7,7 +7,7 @@
 [data-group=young]{--main:#26292e;--sun:#ffd43b;--red:#c3162f;--tint:#f6f6f4;--page:#fff;--bg:#f6f6f4;--line:#e4e4e0;--art:linear-gradient(#0000,#0000)}
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth;scroll-padding-top:76px}
-body{margin:0;background:var(--page);color:var(--ink);font:17px/1.65 "Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+body{display:flex;flex-direction:column;min-height:100dvh;margin:0;background:var(--page);color:var(--ink);font:17px/1.65 "Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
 h1,h2,h3,p,ul{margin:0;padding:0}ul{list-style:none}
 a{color:inherit}img{display:block;max-width:100%}button,input{font:inherit;color:inherit}button{cursor:pointer}
 [hidden]{display:none!important}
@@ -21,6 +21,13 @@ header .wrap{display:flex;align-items:center;gap:8px 28px;min-height:64px}
 header a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none;white-space:nowrap}
 .brand{font-size:20px;font-weight:700;margin-right:auto}
 nav{display:flex;gap:4px 24px}nav a:hover{text-decoration:underline;text-underline-offset:6px}
+/* 바로가기: 상단 오른쪽. 셋부터는 눌러서 펼칩니다 */
+#go{position:relative;display:flex;gap:8px;flex:none}
+#go>a,#go summary{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;border:0;border-radius:12px;background:var(--main);color:#fff;font-size:16px;font-weight:600}
+#go>a b,#go li b{font-weight:600}#go>a:hover,#go summary:hover{background:color-mix(in srgb,var(--main) 82%,#000)}
+#go summary{gap:10px;cursor:pointer}#go summary::after{margin:0 0 4px;border-color:#fff}#go [open]>summary::after{margin:4px 0 0}
+#go ul{position:absolute;right:0;top:calc(100% + 8px);width:max-content;min-width:200px;max-width:min(320px,100vw - 40px);max-height:min(480px,100dvh - 90px);overflow:auto;padding:8px;border-radius:14px;background:#fff;box-shadow:0 0 0 1px var(--line),0 20px 40px -18px #0006}
+#go li a{display:block;padding:9px 14px;border-radius:9px;white-space:normal;line-height:1.45}#go li a:hover{background:var(--tint)}#go li b,#go li span{display:block}#go li span{color:var(--soft);font-size:15px}
 
 .cover{position:relative;overflow:hidden;background:var(--art),var(--main);color:#fff}
 .cover .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:32px 56px;align-items:center;padding-block:64px 72px}
@@ -56,9 +63,6 @@ summary b{font-size:18px}summary time,summary:not(:has(time))::after{margin-left
 .tag{padding:1px 8px;border-radius:10px;background:var(--main);color:#fff;font-size:14px}
 .post>div{display:grid;justify-items:start;gap:16px;padding:4px 0 28px;max-width:760px}.post img{max-height:560px;border-radius:10px}
 
-.link-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
-.link-list a{display:grid;align-content:end;height:100%;min-height:104px;padding:18px 20px;border-radius:18px;background:color-mix(in srgb,var(--main) 13%,#fffdf9);text-decoration:none}.link-list a:hover{background:var(--main);color:#fff}.link-list a:hover span{color:#fff}.link-list b{font-size:19px;line-height:1.35}
-.link-list b,.link-list span{display:block}.link-list span{color:var(--soft);font-size:15px}
 
 .tools{display:flex;flex-wrap:wrap;align-items:start;justify-content:space-between;gap:12px}.chips{display:flex;flex-wrap:wrap;gap:8px}.records .chips{margin-bottom:28px}
 .tools input{width:240px;min-height:44px;padding:0 14px;border:1px solid #8b9197;border-radius:12px;background:#fff}
@@ -73,7 +77,7 @@ summary b{font-size:18px}summary time,summary:not(:has(time))::after{margin-left
 .years{columns:2;column-gap:56px}.years>div{break-inside:avoid;padding-bottom:28px}.years h3{font-size:30px;font-weight:800;letter-spacing:-.03em;color:var(--main);padding-bottom:6px;border-bottom:2px solid var(--main)}
 .years li>*{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;align-items:baseline;padding:11px 0;border-bottom:1px solid var(--line);text-decoration:none}.years b{font-weight:400}.years a:hover b{text-decoration:underline;text-underline-offset:4px}.years time,.years span{color:var(--soft);font-size:15px}
 
-footer{background:var(--main);color:#fff}footer .wrap{display:flex;justify-content:space-between;align-items:center;min-height:76px}footer a{display:inline-flex;align-items:center;min-height:44px}
+main{flex:1 0 auto}footer{background:var(--main);color:#fff}footer .wrap{display:flex;justify-content:space-between;align-items:center;min-height:76px}footer a{display:inline-flex;align-items:center;min-height:44px}
 
 .viewer{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#141618;color:#fff}.viewer[open]{display:flex;flex-direction:column}
 .stage{flex:1;min-height:0;display:grid;place-items:center;padding:12px}.stage img{width:100%;height:100%;object-fit:contain}.stage img:not([src]){visibility:hidden}
@@ -112,15 +116,13 @@ footer{background:var(--main);color:#fff}footer .wrap{display:flex;justify-conte
 [data-group=young] .next h3{font-size:clamp(24px,3vw,32px);font-weight:700}
 [data-group=young] .rsvp{border-top:1px solid var(--line)}[data-group=young] .rsvp::before,[data-group=young] .rsvp::after{display:none}
 [data-group=young] .post{padding-inline:0;border-radius:0;box-shadow:none;border-bottom:1px solid var(--line)}[data-group=young] .post+.post{margin-top:0}
-[data-group=young] .link-list a{align-content:center;min-height:76px;border-radius:12px;background:#fff;box-shadow:inset 0 0 0 1px var(--line)}
-[data-group=young] .link-list a:hover{background:var(--tint);color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}[data-group=young] .link-list a:hover span{color:var(--soft)}[data-group=young] .link-list b{font-size:18px}
 [data-group=young] :is(.group h3,.years h3){font-size:22px;font-weight:700;letter-spacing:-.02em;color:var(--ink)}[data-group=young] .years h3{border-bottom:1px solid var(--ink)}
 [data-group=young] .pic{border:0;border-radius:10px;box-shadow:none}[data-group=young] .zoom{right:10px;bottom:10px}
 @media(hover:hover){[data-group=young] .grid li:hover .pic{rotate:none;translate:none;opacity:.88}}
 [data-group=young] :is(.more,.rsvp button,.chips button,.wide,.tools input){border-color:#8b9197;border-radius:10px;font-weight:500}
 [data-group=young] footer{background:none;color:var(--soft);font-size:15px}[data-group=young] footer .wrap{border-top:1px solid var(--line)}
 @media(max-width:860px){[data-group=young] .cover:not(.fee-top) .wrap{padding-block:56px 60px;gap:32px}[data-group=young] .part{padding-block:0 52px}[data-group=young] .part>.wrap{padding-top:40px}}
-@media(max-width:640px){[data-group=young] h2{font-size:23px}[data-group=young] .link-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){[data-group=young] h2{font-size:23px}}
 /* 꽃보다서여: 손글씨 로고의 분홍과 자주색, 비행기의 청록색. 옅은 분홍 바탕에 꽃잎 몇 장만 날립니다 */
 [data-group=flower]{--main:#ad2f5b;--ink:#3b1524;--soft:#74535f;--line:#ecd9df;--tint:#fff4f6;--sky:#2f747c;--art:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 420' width='1200' height='420'%3E%3Cg fill='%23f2a9bf' opacity='.55'%3E%3Cpath transform='translate(80 130) rotate(-32) scale(.8)' d='M0 -26C16 -12 14 12 0 26C-14 12 -16 -12 0 -26z'/%3E%3Cpath transform='translate(160 270) rotate(58)' d='M0 -26C16 -12 14 12 0 26C-14 12 -16 -12 0 -26z'/%3E%3Cpath transform='translate(1110 285) rotate(30) scale(.9)' d='M0 -26C16 -12 14 12 0 26C-14 12 -16 -12 0 -26z'/%3E%3Cpath transform='translate(1030 225) rotate(-60) scale(.6)' d='M0 -26C16 -12 14 12 0 26C-14 12 -16 -12 0 -26z'/%3E%3Cpath transform='translate(1150 140) rotate(70) scale(.6)' d='M0 -26C16 -12 14 12 0 26C-14 12 -16 -12 0 -26z'/%3E%3C/g%3E%3C/svg%3E") 50% 50%/max(1200px,100%) auto no-repeat}
 [data-group=flower] .locked{background:var(--art),#fde6ec}
@@ -132,7 +134,6 @@ footer{background:var(--main);color:#fff}footer .wrap{display:flex;justify-conte
 [data-group=flower] .since{border-color:var(--main);background:#fff}
 [data-group=flower] .dday{background:var(--sky)}
 [data-group=flower] .cover :focus-visible{outline-color:var(--ink)}
-[data-group=flower] .link-list a:not(:hover){background:#fde6ec}
 @media(forced-colors:active){[data-group=flower] .logo{text-indent:0!important;background:none!important;aspect-ratio:auto!important}}
 
 /* 낭만1번지: 노을 지는 바닷가 마을. 그림은 romantic/scene.svg */

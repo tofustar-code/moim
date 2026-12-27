@@ -23,7 +23,7 @@ export function photoLoader(api, openBox = async () => null) {
     };
     return (id) => new Promise((done, fail) => { waiting.push({ id, done, fail }); timer ||= setTimeout(pump, 30); });
   }
-  const from = { photos: queue('photos', 2), smalls: queue('smalls', 8) };
+  const from = { photos: queue('photos', 2), smalls: queue('smalls', 12) };
   const boxKey = (kind, id) => new URL(`${kind}/${id}`, location.href.split(/[?#]/)[0]).href;
   function url(kind, id) {
     const key = `${kind}/${id}`;

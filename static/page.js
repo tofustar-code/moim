@@ -1,9 +1,9 @@
 // 회원 화면. 모든 모임이 이 파일 하나를 함께 쓰고, 내용은 관리자 화면에서 고칩니다.
-import { $, el, esc, link, toast } from './common.js?v=17';
-import { named } from './named.js?v=17';
-import { GROUPS, SECTIONS } from './groups.js?v=17';
-import { enter, photoUrl, sendRsvp, watchPhotos } from './member.js?v=17';
-import { FEE_GROUPS, asDate, dayText, isFull, newest, today, posCss, sortLinks } from './model.js?v=17';
+import { $, el, esc, link, toast } from './common.js?v=18';
+import { named } from './named.js?v=18';
+import { GROUPS, SECTIONS } from './groups.js?v=18';
+import { enter, photoUrl, sendRsvp, watchPhotos } from './member.js?v=18';
+import { FEE_GROUPS, asDate, dayText, isFull, newest, today, posCss, sortLinks } from './model.js?v=18';
 
 const out = 'target="_blank" rel="noopener noreferrer"', DAY = 864e5, FIRST_PHOTOS = 12, FIRST_YEARS = 4;
 const pic = (id, alt = '', full = false, pos = '') => `<img ${pos ? `data-pos="${esc(pos)}"` : ''} data-photo="${esc(id)}" ${full ? `data-full="${full}"` : ''} alt="${esc(alt)}" decoding="async">`;
@@ -73,7 +73,15 @@ function linkList() {
   rest.splice(Math.max(0, at), 0, { name: '회비', own: feePage() });
   return sortLinks(document.documentElement.dataset.group, rest);
 }
-const linksHtml = () => (linkList().length ? `<ul class="link-list">${linkList().map((l) => `<li><a href="${l.own || link(l.url)}" ${l.own ? '' : out}><b>${esc(l.name)}</b>${l.note ? `<span>${esc(l.note)}</span>` : ''}</a></li>`).join('')}</ul>` : '');
+// 상단 오른쪽에 모읍니다. 두 개까지는 버튼으로 바로 보이고, 셋부터는 '바로가기'를 눌러 펼칩니다.
+function drawGo(section) {
+  const list = section.hidden ? [] : linkList(), a = (l) => `<a href="${l.own || link(l.url)}" ${l.own ? '' : out}><b>${esc(l.name)}</b>${l.note && list.length > 2 ? `<span>${esc(l.note)}</span>` : ''}</a>`;
+  $('#go').hidden = !list.length;
+  $('#go').innerHTML = list.length > 2 ? `<details><summary>${esc(nameOf(section))}</summary><ul>${list.map((l) => `<li>${a(l)}</li>`).join('')}</ul></details>` : list.map(a).join('');
+}
+const closeGo = (back) => { const d = $('#go details[open]'); if (d) { d.open = false; if (back) $('summary', d).focus(); } };
+document.addEventListener('click', (e) => { if (!e.target.closest('#go summary')) closeGo(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeGo(true); });
 
 // ---------- 사진 ----------
 let shown = []; // 지금 목록에 있는 사진. 크게 보기에서 앞뒤로 넘길 때 씁니다
@@ -144,18 +152,19 @@ function records() {
 }
 
 // ---------- 그리기 ----------
-const make = { schedule, notices, links: linksHtml, photos, records, pages };
+const make = { schedule, notices, photos, records, pages };
 const nameOf = (s) => s.title || SECTIONS[s.id];
 function draw(next) {
   if (next) ({ data, me, rsvp, preview, fee, ledger } = next);
   const group = document.documentElement.dataset.group;
   fee ||= FEE_GROUPS.includes(group);
   ledger ||= Boolean(GROUPS.find((g) => g.id === group)?.ledger); // 연결하기 전에도 가계부 버튼이 나옵니다
-  const parts = data.sections.filter((s) => !s.hidden).map((s) => [s, make[s.id]()]).filter(([, html]) => html);
+  const parts = data.sections.filter((s) => !s.hidden && s.id !== 'links').map((s) => [s, make[s.id]()]).filter(([, html]) => html);
   const root = document.documentElement.style;
   if (/^#[0-9a-f]{6}$/i.test(data.cover.color || '')) root.setProperty('--main', data.cover.color); else root.removeProperty('--main');
   if (data.cover.title) document.title = data.cover.title;
-  $('#menu').innerHTML = parts.filter(([s]) => s.id !== 'links').map(([s]) => `<a href="#${s.id}">${esc(nameOf(s))}</a>`).join('') + (fee ? `<a href="${feePage()}">회비</a>` : '') + (ledger ? `<a href="${ledgerPage()}">가계부</a>` : '');
+  $('#menu').innerHTML = parts.map(([s]) => `<a href="#${s.id}">${esc(nameOf(s))}</a>`).join('');
+  drawGo(data.sections.find((s) => s.id === 'links') || { id: 'links' });
   $('main').innerHTML = cover() + parts.map(([s, html]) => `<section class="part ${s.id}" id="${s.id}"><div class="wrap"><h2>${esc(nameOf(s))}</h2><div class="body">${html}</div></div></section>`).join('');
   for (const box of ['.brand', '#foot', '.cover h1']) $(box).replaceChildren(...named(data.cover.title || document.title));
   document.querySelectorAll('.cover [data-pos]').forEach((img) => { img.style.objectPosition = posCss(img.dataset.pos); });

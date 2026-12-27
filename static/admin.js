@@ -1,12 +1,12 @@
 // 모임 관리: 첫 화면, 회원, 백업. 게시물 편집은 editor.js에 있습니다.
-import { $, ask, dialog, el, toast } from './common.js?v=17';
-import { GROUPS } from './groups.js?v=17';
-import { photoLoader } from './photos.js?v=17';
-import { contentTab, load } from './editor.js?v=17';
-import { backupTab, saveBackup } from './backup.js?v=17';
-import { qrSvg } from './qr.js?v=17';
-import { feeTab } from './admin-fee.js?v=17';
-import { ledgerTab } from './admin-ledger.js?v=17';
+import { $, ask, dialog, el, toast } from './common.js?v=18';
+import { GROUPS } from './groups.js?v=18';
+import { photoLoader } from './photos.js?v=18';
+import { contentTab, load } from './editor.js?v=18';
+import { backupTab, saveBackup } from './backup.js?v=18';
+import { qrSvg } from './qr.js?v=18';
+import { feeTab } from './admin-fee.js?v=18';
+import { ledgerTab } from './admin-ledger.js?v=18';
 
 const KEY = 'moim-admin', TABS = [['content', '내용 편집'], ['members', '회원'], ['backup', '백업과 복원']];
 let state = null, turn = 0;
@@ -36,14 +36,17 @@ function relogin() {
   });
 }
 export const pictures = photoLoader(api);
-export const setState = (s) => { if (s) state = s; };
+// 새로 고침할 때 먼저 보일 첫 화면 내용. 창을 닫거나 로그아웃하면 사라집니다.
+const SAVED = 'moim-admin-state';
+export const setState = (s) => { if (s) { state = s; try { sessionStorage.setItem(SAVED, JSON.stringify(s)); } catch { /* 저장하지 못해도 됩니다 */ } } };
+export const savedAt = (g) => state?.groups.find((x) => x.id === g.id)?.at;
 export const when = (ms) => new Date(ms).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' });
 // 올리는 중에 화면을 닫거나 옮기지 않게 합니다.
 let busy = 0;
 export async function working(fn) { busy++; try { return await fn(); } finally { busy--; } }
 addEventListener('beforeunload', (e) => { if (busy) e.preventDefault(); });
 
-function show(on) { $('#login').hidden = on; $('#app').hidden = !on; if (!on) { state = null; document.querySelectorAll('dialog').forEach((d) => d.remove()); } }
+function show(on) { $('#login').hidden = on; $('#app').hidden = !on; if (!on) { state = null; sessionStorage.removeItem(SAVED); document.querySelectorAll('dialog').forEach((d) => d.remove()); } }
 
 // ---------- 주소에 따라 화면 바꾸기: #gosamo/content ----------
 let here = location.hash;
@@ -83,7 +86,7 @@ const oldServer = () => el('p', { class: 'warn' }, '구글 서버 코드가 예�
 function home() {
   const go = (href, label, props = {}) => el('a', { class: 'btn', href, ...props }, label);
   const now = state.version >= 7;
-  $('#view').replaceChildren(el('div', { class: 'title' }, el('h1', {}, '모임 고르기'), el('div', { class: 'row' }, now && el('button', { type: 'button', onclick: orderForm }, '순서 바꾸기'), now && el('button', { type: 'button', onclick: backupAll }, '모든 모임 백업'))), ...(now ? [] : [oldServer()]), finder(), todo(), el('ul', { class: 'groups' }, known().map((g) => {
+  $('#view').replaceChildren(el('div', { class: 'title' }, el('h1', {}, '모임 고르기'), el('div', { class: 'row' }, now && el('button', { type: 'button', onclick: orderForm }, '순서 바꾸기'), now && el('button', { type: 'button', onclick: backupAll }, '모든 모임 백업'))), ...(state.version >= 8 ? [] : [oldServer()]), state.move ? movePanel() : '', finder(), todo(), el('ul', { class: 'groups' }, known().map((g) => {
     const s = infoOf(g) || { users: [] };
     return el('li', {}, el('h2', {}, g.name),
       el('p', {}, s.at ? `회원 ${s.users.length}명, 사진 ${s.photos}장` : '아직 올린 내용이 없습니다. 백업과 복원에서 폴더를 가져오거나 바로 만들어 보세요.', s.at && el('br'), s.at && `${when(s.at)}에 고침`),
@@ -94,6 +97,27 @@ function home() {
 const addressOf = (g) => new URL(pageOf(g), location.href.split('#')[0]).href;
 async function copyLink(g) {
   try { await navigator.clipboard.writeText(addressOf(g)); toast(`${g.name} 회원 페이지 주소를 복사했습니다.`); } catch { prompt('아래 주소를 복사해 주세요.', addressOf(g)); }
+}
+// 시트에 들어 있던 예전 사진을 구글 드라이브로 나누어 옮깁니다. 멈췄다가 다시 눌러도 이어집니다.
+function movePanel() {
+  const say = el('p', { role: 'status', class: 'hint' }), button = el('button', { type: 'button', class: 'main', onclick: async () => {
+    button.disabled = true;
+    try {
+      await working(async () => {
+        for (let r = { left: 1 }, last = Infinity, stuck = 0; r.left;) {
+          say.textContent = last < Infinity ? `옮기는 중입니다. 남은 묶음과 사진 ${last}개` : '옮기는 중입니다. 이 창을 닫지 마세요.';
+          r = await api('tidy');
+          stuck = r.left < last ? 0 : stuck + 1;
+          if (stuck > 2) throw new Error('사진이 더 옮겨지지 않습니다. 잠시 뒤에 다시 눌러 주세요.');
+          last = r.left;
+          setState(r.state);
+        }
+      });
+      toast('사진을 모두 옮겼습니다.');
+      route();
+    } catch (err) { say.textContent = `${err.message} 옮긴 사진은 그대로 있고, 다시 누르면 이어서 옮깁니다.`; button.disabled = false; }
+  } }, '사진 옮기기');
+  return el('section', { class: 'panel' }, el('h2', {}, '사진 보관 자리 옮기기'), el('p', {}, '구글 시트에 있는 사진을 내 구글 드라이브의 비공개 폴더로 옮깁니다. 한 번만 하면 되고, 옮기는 동안에도 회원 화면은 그대로 열립니다.'), button, say);
 }
 // 모든 모임에서 회원을 이름으로 찾습니다.
 function finder() {
@@ -276,9 +300,25 @@ $('#login').addEventListener('submit', async (e) => {
     const r = await ask('admin/login', { password: form.password.value });
     sessionStorage.setItem(KEY, r.admin);
     form.reset();
-    state = r.state;
+    setState(r.state);
     show(true);
     route();
+    tidyUp();
   } catch (err) { error.textContent = err.message; error.hidden = false; } finally { button.disabled = false; button.textContent = '로그인'; }
 });
-if (sessionStorage.getItem(KEY)) api('state').then((s) => { state = s; show(true); route(); }, (err) => toast(err.message));
+// 하루 한 번 쓰지 않는 사진을 정리합니다. 기다리지 않습니다.
+const tidyUp = () => { if (state?.version >= 8) api('clean').catch(() => {}); };
+if (sessionStorage.getItem(KEY)) {
+  try { state = JSON.parse(sessionStorage.getItem(SAVED)); } catch { /* 새로 받습니다 */ }
+  const before = state && JSON.stringify(state);
+  if (state) { show(true); route(); }
+  api('state').then((s) => {
+    const now = state && JSON.stringify(state); // 기다리는 사이에 고친 것이 있으면 그것이 더 새것입니다
+    if (before && now !== before) return;
+    setState(s);
+    tidyUp();
+    if (!before) { show(true); route(); return; }
+    const [id, tab] = location.hash.slice(1).split('/');
+    if (JSON.stringify(s) !== before && (!id || tab === 'members') && !busy && !$('dialog[open]') && !/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)) route(); // 쓰던 것을 지우지 않습니다
+  }, (err) => toast(err.message));
+}

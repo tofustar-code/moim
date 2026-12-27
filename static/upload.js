@@ -1,5 +1,5 @@
 // 사진 올리기와 data.js 폴더 읽기
-import { el } from './common.js?v=17';
+import { el } from './common.js?v=18';
 
 // 새로 그려서 올리므로 용량이 줄고, 촬영 위치 같은 사진 속 정보는 빠집니다.
 let webp = null;
@@ -23,6 +23,11 @@ export async function photoId(file, cover = false) {
   const hash = await crypto.subtle.digest('SHA-1', await (cover ? new Blob([file, 'cover']) : file).arrayBuffer());
   return 'p' + [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
+// 한 번에 세 개씩 처리합니다. 하나라도 실패하면 새로 시작하지 않고 멈춥니다.
+export async function pool(list, fn) {
+  let next = 0, bad = false;
+  await Promise.all([0, 1, 2].map(async () => { while (!bad && next < list.length) try { await fn(list[next++]); } catch (e) { bad = true; throw e; } }));
+}
 // 이미 올린 사진은 건너뛰고, 파일마다 사진 번호를 돌려줍니다.
 export async function uploadPhotos(api, files, say = () => {}, cover = false) {
   const ids = [];
@@ -30,14 +35,19 @@ export async function uploadPhotos(api, files, say = () => {}, cover = false) {
   const all = [...new Set(ids)], have = new Set();
   for (let i = 0; i < all.length; i += 200) (await api('have', { ids: all.slice(i, i + 200) })).ids.forEach((id) => have.add(id));
   const todo = all.filter((id) => !have.has(id));
-  for (const [i, id] of todo.entries()) {
+  let done = 0;
+  const tell = () => say(`사진을 올리는 중입니다. ${done} / ${todo.length}`);
+  if (todo.length) tell();
+  await pool(todo, async (id) => {
     const file = files[ids.indexOf(id)];
-    say(`사진을 올리는 중입니다. ${i + 1} / ${todo.length}`);
     let img;
     try { img = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch { throw new Error(`열 수 없는 사진입니다: ${file.name}. JPG나 PNG로 바꿔 주세요.`); }
-    await api('photo', { id, data: cover ? shrink(img, 2400, 0.86, 880000) : shrink(img, 1600, 0.82, 880000), small: shrink(img, 640, 0.72, 88000) });
+    const body = { id, data: cover ? shrink(img, 2400, 0.86, 880000) : shrink(img, 1600, 0.82, 880000), small: shrink(img, 640, 0.72, 88000) };
     img.close();
-  }
+    await api('photo', body);
+    done++;
+    tell();
+  });
   return { ids, added: todo.length };
 }
 

@@ -1,9 +1,9 @@
 // 회비 화면. 고사모와 사랑나라가 함께 쓰고, 모임에 따라 정산 방식이 다릅니다.
-import { $, dialog, el, toast } from './common.js?v=17';
-import { enterFee } from './member.js?v=17';
-import { dayText, toDay } from './model.js?v=17';
-import { KINDS, SHOW, SHOW_FIRST, SUBS, addMonth, audit, balance, balanceAt, byKind, calc, clean, dayNow, duesIn, duesToFix, eventSum, feeAt, feeFrom, goneIn, guessKind, guessSub, heads, isOn, ledger, monthNow, newId, owed, paidIn, setDue, won, yearly, years } from './fee-model.js?v=17';
-import { average, stale } from './rates.js?v=17';
+import { $, dialog, el, toast } from './common.js?v=18';
+import { enterFee } from './member.js?v=18';
+import { dayText, toDay } from './model.js?v=18';
+import { KINDS, SHOW, SHOW_FIRST, SUBS, addMonth, audit, balance, balanceAt, byKind, calc, clean, dayNow, duesIn, duesToFix, eventSum, feeAt, feeFrom, goneIn, guessKind, guessSub, heads, isOn, ledger, monthNow, newId, owed, paidIn, setDue, won, yearly, years } from './fee-model.js?v=18';
+import { average, stale } from './rates.js?v=18';
 
 const GROUP = document.documentElement.dataset.group, TRIP = GROUP === 'sarang'; // 사랑나라는 모든 정산이 여행입니다
 const NAME = document.title.replace(' 회비', ''), isTrip = (ev) => Boolean(ev) && (TRIP || Boolean(ev.trip));

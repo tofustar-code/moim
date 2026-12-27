@@ -1,6 +1,6 @@
 // 가계부 화면. 관리자가 가계부에서 고른 것만 서버가 보내므로, 받은 것만 그립니다. 고칠 수는 없습니다.
-import { $, el, toast } from './common.js?v=17';
-import { enterLedger } from './member.js?v=17';
+import { $, el, toast } from './common.js?v=18';
+import { enterLedger } from './member.js?v=18';
 
 const KIND = { in: '수입', out: '지출', save: '저축·투자' }, KEYS = ['in', 'out', 'save'], DEBT = { borrow: '빌린 돈', lend: '빌려준 돈', keep: '맡겨둔 돈' };
 const PLACE = { 예금: 0, 적금: 0, 청약: 0, 주식: 1, ISA: 1, 연금저축: 1, IRP: 1, 퇴직연금: 1 }, PART = ['예금', '투자', '기타'];

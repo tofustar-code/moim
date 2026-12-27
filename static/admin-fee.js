@@ -1,7 +1,7 @@
 // 관리자 화면의 회비 탭: 회비 화면 열기, 총무 지정, 자료 넣기와 백업. 장부는 회비 화면(fee.html)에서 고칩니다.
-import { dialog, el, toast } from './common.js?v=17';
-import { api, route, when, working } from './admin.js?v=17';
-import { SHOW, SHOW_FIRST, addMissing, balance, blank, clean, compare, dayNow, yearly } from './fee-model.js?v=17';
+import { dialog, el, toast } from './common.js?v=18';
+import { api, route, when, working } from './admin.js?v=18';
+import { SHOW, SHOW_FIRST, addMissing, balance, blank, clean, compare, dayNow, yearly } from './fee-model.js?v=18';
 
 export async function feeTab(g, info) {
   const [now, { versions }] = await Promise.all([api('fee', { group: g.id }), api('fee/versions', { group: g.id })]);

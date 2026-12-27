@@ -1,10 +1,10 @@
 // 백업과 복원: 이전 내용, 사진까지 담은 백업 파일, 처음 자료 폴더
-import { $, el, toast } from './common.js?v=17';
-import { api, route, setState, when, working } from './admin.js?v=17';
-import { load } from './editor.js?v=17';
-import { normalize } from './model.js?v=17';
-import { clean } from './fee-model.js?v=17';
-import { readData, uploadPhotos, usedImages } from './upload.js?v=17';
+import { $, el, toast } from './common.js?v=18';
+import { api, route, setState, when, working } from './admin.js?v=18';
+import { load } from './editor.js?v=18';
+import { normalize } from './model.js?v=18';
+import { clean } from './fee-model.js?v=18';
+import { pool, readData, uploadPhotos, usedImages } from './upload.js?v=18';
 
 // 글, 사진, 회비를 파일 하나로 내려받습니다. 받지 못한 사진 수를 돌려줍니다.
 export async function saveBackup(g, data, tell) {
@@ -51,7 +51,8 @@ export async function backupTab(g) {
     const ids = Object.keys(b.photos), have = new Set();
     for (let i = 0; i < ids.length; i += 200) (await api('have', { ids: ids.slice(i, i + 200) })).ids.forEach((id) => have.add(id));
     const todo = ids.filter((id) => !have.has(id));
-    for (const [i, id] of todo.entries()) { say.textContent = `사진을 되살리는 중입니다. ${i + 1} / ${todo.length}`; await api('photo', { id, data: b.photos[id][0], small: b.photos[id][1] }); }
+    let count = 0;
+    await pool(todo, async (id) => { await api('photo', { id, data: b.photos[id][0], small: b.photos[id][1] }); say.textContent = `사진을 되살리는 중입니다. ${++count} / ${todo.length}`; });
     const { state } = await api('publish', { group: g.id, data: normalize(g.id, b.data), base: now.at, what: '백업 파일로 복원' });
     if (g.fee && b.fee?.v === 1 && confirm('백업 파일에 있는 회비 자료로도 바꿀까요? 지금 회비는 이전 회비에 남습니다.')) await api('fee/save', { group: g.id, data: clean(b.fee), base: (await api('fee', { group: g.id })).at, keep: true, what: '백업 파일로 복원' });
     done(state, '백업 파일의 내용으로 되살렸습니다.');

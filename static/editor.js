@@ -1,9 +1,9 @@
 // 게시물 편집: 영역마다 추가, 수정, 삭제, 순서 바꾸기. 저장하면 회원 화면에 바로 나옵니다.
-import { $, dialog, el, toast } from './common.js?v=17';
-import { COLORS, SECTIONS } from './groups.js?v=17';
-import { asDate, dayText, isFull, newId, newest, normalize, posCss, posOf, toDay, today } from './model.js?v=17';
-import { api, pictures, route, setState, working } from './admin.js?v=17';
-import { uploadPhotos } from './upload.js?v=17';
+import { $, dialog, el, toast } from './common.js?v=18';
+import { COLORS, SECTIONS } from './groups.js?v=18';
+import { asDate, dayText, isFull, newId, newest, normalize, posCss, posOf, toDay, today } from './model.js?v=18';
+import { api, pictures, route, savedAt, setState, working } from './admin.js?v=18';
+import { uploadPhotos } from './upload.js?v=18';
 
 const POS = { img: 'pos', img2: 'pos2', img3: 'pos3' }; // 표지 사진과 보일 부분
 // 입력 칸: [이름, 제목, 종류, 설명]
@@ -25,9 +25,14 @@ const ORDERED = new Set(['links', 'albums', 'pages']); // 관리자가 순서를
 const PAGE = 30;
 let g, d, at, rsvp, open = 'cover', word = '', room = PAGE;
 
+// 받은 내용은 창을 닫을 때까지 갖고 있습니다. 1분 안에 다시 열면 묻지 않고, 그 뒤에는 바뀌었는지만 묻습니다.
+const had = new Map();
+const keep = (id, v) => { had.set(id, { ...v, t: Date.now() }); return v; };
 export async function load(group) {
-  const r = await api('content', { group: group.id });
-  return { data: normalize(group.id, r.data, r.images), at: r.at, rsvp: r.rsvp || [] };
+  const old = had.get(group.id);
+  if (old?.at && old.at === savedAt(group) && Date.now() - old.t < 60000) return old;
+  const r = await api('content', { group: group.id, ...(old?.at ? { at: old.at } : {}) });
+  return keep(group.id, r.same ? { data: old.data, at: old.at, rsvp: r.rsvp || [] } : { data: normalize(group.id, r.data, r.images), at: r.at, rsvp: r.rsvp || [] });
 }
 export async function contentTab(group) {
   if (g?.id !== group.id) { open = 'cover'; word = ''; room = PAGE; }
@@ -42,6 +47,7 @@ async function save(next, message, undo = true) {
   const before = d, r = await working(() => api('publish', { group: g.id, data: next, base: at, what: KINDS[open]?.name || '영역 이름과 순서' }));
   d = next;
   at = r.at;
+  keep(g.id, { data: d, at, rsvp });
   setState(r.state);
   refresh();
   toast(message, undo && '되돌리기', () => save(before, '되돌렸습니다.', false).catch(problem));
