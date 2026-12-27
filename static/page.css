@@ -134,3 +134,13 @@ footer{background:var(--main);color:#fff}footer .wrap{display:flex;justify-conte
 [data-group=flower] .cover :focus-visible{outline-color:var(--ink)}
 [data-group=flower] .link-list a:not(:hover){background:#fde6ec}
 @media(forced-colors:active){[data-group=flower] .logo{text-indent:0!important;background:none!important;aspect-ratio:auto!important}}
+
+/* 낭만1번지: 노을 지는 바닷가 마을. 그림은 romantic/scene.svg */
+[data-group=romantic]{--main:#9a4a32;--ink:#3b2219;--soft:#6f554a;--line:#ecdccd;--tint:#fdf6ee;--art:url(../romantic/scene.svg) 50% 100%/cover no-repeat}
+[data-group=romantic] .locked{background:var(--art),#f8dcc0}
+[data-group=romantic] .cover{background:#f8dfc6;color:var(--ink)}
+[data-group=romantic] .cover:not(.fee-top){background:var(--art),#f8dcc0}
+[data-group=romantic] .cover.plain:not(.fee-top) .wrap{align-items:start;min-height:clamp(400px,42vw,520px);padding-block:56px 200px}
+[data-group=romantic] .cover:not(.fee-top) h1{text-shadow:0 0 18px #fbe9d6}
+[data-group=romantic] .since{border-color:var(--main);background:#fffaf4}
+[data-group=romantic] .cover :focus-visible{outline-color:var(--ink)}

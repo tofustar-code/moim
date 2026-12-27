@@ -1,10 +1,10 @@
 // 처음부터 있던 모임. 새 모임은 관리자 화면의 '모임 추가'로 만들고, 서버에 저장됩니다.
+// blank: 회비 장부가 없으면 관리자 화면의 회비를 처음 열 때 빈 장부를 저절로 만듭니다.
 export const GROUPS = [
   { id: 'gosamo', name: '고사모', folder: '1. 고사모', fee: true },
   { id: 'sarang', name: '사랑나라', folder: '2. 사랑나라', fee: true },
-  { id: 'eagle', name: '봉명독수리', folder: '3. 봉명독수리' },
-  // 서버와 비밀번호가 따로 있는 모임은 주소만 연결합니다.
-  { id: 'romantic', name: '낭만1번지 여행스케치', page: 'https://tofustar-code.github.io/romantic/', admin: 'https://tofustar-code.github.io/romantic/admin.html' },
+  { id: 'eagle', name: '봉명독수리', folder: '3. 봉명독수리', fee: true, blank: true },
+  { id: 'romantic', name: '낭만1번지', folder: '4. 낭만일번지', fee: true, blank: true },
   { id: 'young', name: '영앤부', folder: '5. 영앤부', ledger: true },
   { id: 'korean', name: '국어과', folder: '6. 국어과', fee: true },
   { id: 'flower', name: '꽃보다서여', folder: '7. 꽃보다서여', fee: true },

@@ -1,5 +1,5 @@
 // 모임 자료의 모양을 한 가지로 맞추고 날짜를 읽습니다. 회원 화면과 관리자 화면이 함께 씁니다.
-import { SECTIONS } from './groups.js?v=16';
+import { SECTIONS } from './groups.js?v=17';
 
 const pad = (n) => String(n).padStart(2, '0');
 // '2026. 10. 9.', '2026-10', '2026' → '2026-10-09', '2026-10', '2026'. 읽을 수 없으면 빈 글자
@@ -29,7 +29,7 @@ export const newest = (a, b) => (b.date || '').localeCompare(a.date || '');
 
 const LISTS = ['links', 'notices', 'schedule', 'photos', 'albums', 'records', 'pages'];
 // 회비를 쓰는 모임의 바로가기는 이 순서로 놓고, 다른 버튼은 관리자가 정한 순서대로 뒤에 둡니다.
-export const FEE_GROUPS = ['gosamo', 'sarang', 'korean', 'flower']; // 회비 자료를 넣기 전에도 회비 버튼이 나옵니다
+export const FEE_GROUPS = ['gosamo', 'sarang', 'eagle', 'romantic', 'korean', 'flower']; // 회비 자료를 넣기 전에도 회비 버튼이 나옵니다
 const LINK_ORDER = ['밴드', '카페', '회비', '연락처'];
 const place = (l) => (LINK_ORDER.indexOf(l.name.trim()) + 1) || 99;
 export const sortLinks = (group, list) => (FEE_GROUPS.includes(group) ? [...list].sort((a, b) => place(a) - place(b)) : list);

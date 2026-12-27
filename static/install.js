@@ -1,5 +1,5 @@
 // 앱 설치 버튼. 바로 설치할 수 있는 브라우저에서는 설치 창을 열고, 아니면 기기에 맞는 방법을 알려 줍니다.
-// 로그인 화면이 window.appInstall()로 버튼을 받아 '들어가기' 아래에 놓습니다. 낭만1번지도 같은 파일을 씁니다.
+// 로그인 화면이 window.appInstall()로 버튼을 받아 '들어가기' 아래에 놓습니다.
 (() => {
   'use strict';
   const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1), android = /Android/.test(ua);

@@ -1,10 +1,16 @@
 // 관리자 화면의 회비 탭: 회비 화면 열기, 총무 지정, 자료 넣기와 백업. 장부는 회비 화면(fee.html)에서 고칩니다.
-import { dialog, el, toast } from './common.js?v=16';
-import { api, route, when, working } from './admin.js?v=16';
-import { SHOW, SHOW_FIRST, addMissing, balance, blank, clean, compare, dayNow, yearly } from './fee-model.js?v=16';
+import { dialog, el, toast } from './common.js?v=17';
+import { api, route, when, working } from './admin.js?v=17';
+import { SHOW, SHOW_FIRST, addMissing, balance, blank, clean, compare, dayNow, yearly } from './fee-model.js?v=17';
 
 export async function feeTab(g, info) {
   const [now, { versions }] = await Promise.all([api('fee', { group: g.id }), api('fee/versions', { group: g.id })]);
+  // 빈 장부로 시작하기로 한 모임은 회원이 있으면 바로 만듭니다. 회원 이름이 장부에 함께 들어갑니다.
+  if (g.blank && !(now.at > 0) && info.users.length) {
+    await api('fee/save', { group: g.id, data: blank(info.users.map((u) => u.name)), base: 0, keep: true, what: '빈 장부로 시작' });
+    toast('빈 장부를 만들었습니다.');
+    return feeTab(g, info);
+  }
   const say = el('p', { role: 'status', class: 'hint' }), has = now.at > 0;
   const run = (fn) => async (e) => {
     const buttons = document.querySelectorAll('.tab button');
@@ -59,7 +65,7 @@ export async function feeTab(g, info) {
   };
   const boxes = info.users.map((u) => el('label', { class: 'm-check' }, el('input', { type: 'checkbox', value: u.id, checked: (now.managers || []).includes(u.id) }), el('span', {}, u.name)));
   return [
-    el('section', { class: 'panel' }, el('h2', {}, '회비 장부'), el('p', {}, has ? `지금 잔액은 ${balance(clean(now.data)).toLocaleString('ko-KR')}원입니다. ${when(now.at)}에 고쳤습니다.` : '아직 회비 자료가 없습니다. 준비된 회비 파일을 넣거나 빈 장부로 시작하세요.'),
+    el('section', { class: 'panel' }, el('h2', {}, '회비 장부'), el('p', {}, has ? `지금 잔액은 ${balance(clean(now.data)).toLocaleString('ko-KR')}원입니다. ${when(now.at)}에 고쳤습니다.` : '아직 회비 자료가 없습니다. 준비된 회비 파일을 넣거나 빈 장부로 시작하세요.' + (g.blank ? ' 회원을 먼저 등록하고 다시 열면 회원 이름이 든 빈 장부가 저절로 만들어집니다.' : '')),
       el('div', { class: 'row' }, has ? el('button', { type: 'button', class: 'main', onclick: () => window.open(`${g.id}/fee.html#admin`) }, '회비 화면 열기') : el('button', { type: 'button', class: 'main', onclick: () => file.click() }, '회비 파일 넣기'),
         !has && el('button', { type: 'button', onclick: run(() => save(blank(info.users.map((u) => u.name)), '빈 장부로 시작', '빈 장부를 만들었습니다.')) }, '빈 장부로 시작')), say),
     has && el('section', { class: 'panel' }, el('h2', {}, '총무'), el('p', {}, '회비를 적고 고치는 것은 총무와 관리자만 할 수 있습니다. 총무는 자기 PIN으로 회원 페이지에 들어와 적습니다.'), boxes.length ? [el('div', { class: 'names' }, boxes), el('button', { type: 'button', onclick: run(async () => { await api('fee/managers', { group: g.id, ids: boxes.map((b) => b.querySelector('input')).filter((i) => i.checked).map((i) => i.value) }); route(); toast('총무를 정했습니다.'); }) }, '총무 저장')] : el('p', { class: 'hint' }, '회원을 먼저 등록해 주세요.')),

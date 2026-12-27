@@ -1,12 +1,12 @@
 // 모임 관리: 첫 화면, 회원, 백업. 게시물 편집은 editor.js에 있습니다.
-import { $, ask, dialog, el, toast } from './common.js?v=16';
-import { GROUPS } from './groups.js?v=16';
-import { photoLoader } from './photos.js?v=16';
-import { contentTab, load } from './editor.js?v=16';
-import { backupTab, saveBackup } from './backup.js?v=16';
-import { qrSvg } from './qr.js?v=16';
-import { feeTab } from './admin-fee.js?v=16';
-import { ledgerTab } from './admin-ledger.js?v=16';
+import { $, ask, dialog, el, toast } from './common.js?v=17';
+import { GROUPS } from './groups.js?v=17';
+import { photoLoader } from './photos.js?v=17';
+import { contentTab, load } from './editor.js?v=17';
+import { backupTab, saveBackup } from './backup.js?v=17';
+import { qrSvg } from './qr.js?v=17';
+import { feeTab } from './admin-fee.js?v=17';
+import { ledgerTab } from './admin-ledger.js?v=17';
 
 const KEY = 'moim-admin', TABS = [['content', '내용 편집'], ['members', '회원'], ['backup', '백업과 복원']];
 let state = null, turn = 0;
@@ -63,7 +63,7 @@ const infoOf = (g) => state.groups.find((x) => x.id === g.id);
 const pageOf = (g) => (g.added ? `group/?g=${g.id}` : `${g.id}/`);
 export async function route() {
   if (!state) return;
-  const [id, tab = 'content'] = location.hash.slice(1).split('/'), g = known().find((x) => x.id === id && !x.admin), my = ++turn;
+  const [id, tab = 'content'] = location.hash.slice(1).split('/'), g = known().find((x) => x.id === id), my = ++turn;
   if (!g) { document.title = '모임 관리'; return home(); }
   document.title = `${g.name} | 모임 관리`;
   const body = el('div', { class: 'tab' }, el('p', { class: 'hint' }, '불러오는 중입니다…'));
@@ -81,10 +81,9 @@ const oldServer = () => el('p', { class: 'warn' }, '구글 서버 코드가 예�
 
 // ---------- 첫 화면 ----------
 function home() {
-  const go = (href, label, props = {}) => el('a', { class: 'btn', href, ...props }, label), outside = { target: '_blank', rel: 'noopener noreferrer' };
+  const go = (href, label, props = {}) => el('a', { class: 'btn', href, ...props }, label);
   const now = state.version >= 7;
   $('#view').replaceChildren(el('div', { class: 'title' }, el('h1', {}, '모임 고르기'), el('div', { class: 'row' }, now && el('button', { type: 'button', onclick: orderForm }, '순서 바꾸기'), now && el('button', { type: 'button', onclick: backupAll }, '모든 모임 백업'))), ...(now ? [] : [oldServer()]), finder(), todo(), el('ul', { class: 'groups' }, known().map((g) => {
-    if (g.admin) return el('li', {}, el('h2', {}, g.name), el('p', {}, '회원과 게시물을 전용 관리자 화면에서 관리합니다. 비밀번호가 따로 있습니다.'), el('div', { class: 'row' }, go(g.admin, '관리자 화면 열기', { ...outside, class: 'btn main' }), go(g.page, '홈페이지', outside)));
     const s = infoOf(g) || { users: [] };
     return el('li', {}, el('h2', {}, g.name),
       el('p', {}, s.at ? `회원 ${s.users.length}명, 사진 ${s.photos}장` : '아직 올린 내용이 없습니다. 백업과 복원에서 폴더를 가져오거나 바로 만들어 보세요.', s.at && el('br'), s.at && `${when(s.at)}에 고침`),
