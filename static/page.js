@@ -1,9 +1,9 @@
 // 회원 화면. 모든 모임이 이 파일 하나를 함께 쓰고, 내용은 관리자 화면에서 고칩니다.
-import { $, el, esc, link, toast } from './common.js?v=18';
-import { named } from './named.js?v=18';
-import { GROUPS, SECTIONS } from './groups.js?v=18';
-import { enter, photoUrl, sendRsvp, watchPhotos } from './member.js?v=18';
-import { FEE_GROUPS, asDate, dayText, isFull, newest, today, posCss, sortLinks } from './model.js?v=18';
+import { $, dress, el, esc, link, toast } from './common.js?v=19';
+import { named } from './named.js?v=19';
+import { GROUPS, SECTIONS } from './groups.js?v=19';
+import { WHICH, enter, photoUrl, sendRsvp, watchPhotos } from './member.js?v=19';
+import { FEE_GROUPS, asDate, dayText, isFull, newest, today, posCss, sortLinks } from './model.js?v=19';
 
 const out = 'target="_blank" rel="noopener noreferrer"', DAY = 864e5, FIRST_PHOTOS = 12, FIRST_YEARS = 4;
 const pic = (id, alt = '', full = false, pos = '') => `<img ${pos ? `data-pos="${esc(pos)}"` : ''} data-photo="${esc(id)}" ${full ? `data-full="${full}"` : ''} alt="${esc(alt)}" decoding="async">`;
@@ -60,7 +60,7 @@ const post = (n, open) => `<details class="post"${open ? ' open' : ''}><summary>
 const notices = () => [...data.notices].sort((a, b) => Boolean(b.pin) - Boolean(a.pin) || newest(a, b)).map((n, i) => post(n, i === 0)).join('');
 const pages = () => data.pages.map((p) => post(p)).join('');
 // 회비 화면이 있으면 예전 '회비' 문서 버튼 자리에 넣습니다.
-const feePage = () => (preview ? 'fee.html#admin' : 'fee.html');
+const feePage = () => `fee.html${WHICH}${preview ? '#admin' : ''}`;
 const ledgerPage = () => (preview ? 'gagyebu.html#admin' : 'gagyebu.html');
 function linkList() {
   if (ledger) { // 예전 '가계부' 문서 버튼이 있으면 그 자리에, 없으면 맨 앞에 넣습니다
@@ -71,7 +71,7 @@ function linkList() {
   if (!fee) return data.links;
   const at = data.links.findIndex((l) => l.name === '회비'), rest = data.links.filter((l) => l.name !== '회비');
   rest.splice(Math.max(0, at), 0, { name: '회비', own: feePage() });
-  return sortLinks(document.documentElement.dataset.group, rest);
+  return sortLinks(rest);
 }
 // 상단 오른쪽에 모읍니다. 두 개까지는 버튼으로 바로 보이고, 셋부터는 '바로가기'를 눌러 펼칩니다.
 function drawGo(section) {
@@ -160,8 +160,7 @@ function draw(next) {
   fee ||= FEE_GROUPS.includes(group);
   ledger ||= Boolean(GROUPS.find((g) => g.id === group)?.ledger); // 연결하기 전에도 가계부 버튼이 나옵니다
   const parts = data.sections.filter((s) => !s.hidden && s.id !== 'links').map((s) => [s, make[s.id]()]).filter(([, html]) => html);
-  const root = document.documentElement.style;
-  if (/^#[0-9a-f]{6}$/i.test(data.cover.color || '')) root.setProperty('--main', data.cover.color); else root.removeProperty('--main');
+  dress(data.cover);
   if (data.cover.title) document.title = data.cover.title;
   $('#menu').innerHTML = parts.map(([s]) => `<a href="#${s.id}">${esc(nameOf(s))}</a>`).join('');
   drawGo(data.sections.find((s) => s.id === 'links') || { id: 'links' });

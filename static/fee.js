@@ -1,12 +1,13 @@
 // 회비 화면. 고사모와 사랑나라가 함께 쓰고, 모임에 따라 정산 방식이 다릅니다.
-import { $, dialog, el, toast } from './common.js?v=18';
-import { enterFee } from './member.js?v=18';
-import { dayText, toDay } from './model.js?v=18';
-import { KINDS, SHOW, SHOW_FIRST, SUBS, addMonth, audit, balance, balanceAt, byKind, calc, clean, dayNow, duesIn, duesToFix, eventSum, feeAt, feeFrom, goneIn, guessKind, guessSub, heads, isOn, ledger, monthNow, newId, owed, paidIn, setDue, won, yearly, years } from './fee-model.js?v=18';
-import { average, stale } from './rates.js?v=18';
+import { $, dialog, dress, el, toast } from './common.js?v=19';
+import { WHICH, enterFee } from './member.js?v=19';
+import { dayText, toDay } from './model.js?v=19';
+import { KINDS, SHOW, SHOW_FIRST, SUBS, addMonth, audit, balance, balanceAt, byKind, calc, clean, dayNow, duesIn, duesToFix, eventSum, feeAt, feeFrom, goneIn, guessKind, guessSub, heads, isOn, ledger, monthNow, newId, owed, paidIn, setDue, won, yearly, years } from './fee-model.js?v=19';
+import { average, stale } from './rates.js?v=19';
 
 const GROUP = document.documentElement.dataset.group, TRIP = GROUP === 'sarang'; // 사랑나라는 모든 정산이 여행입니다
-const NAME = document.title.replace(' 회비', ''), isTrip = (ev) => Boolean(ev) && (TRIP || Boolean(ev.trip));
+let NAME = document.title.replace(' 회비', '');
+const isTrip = (ev) => Boolean(ev) && (TRIP || Boolean(ev.trip));
 const CUR = [['USD', '달러'], ['VND', '베트남 동'], ['JPY', '일본 엔'], ['CNY', '중국 위안'], ['EUR', '유로'], ['THB', '태국 바트'], ['TWD', '대만 달러'], ['PHP', '필리핀 페소'], ['SGD', '싱가포르 달러'], ['MYR', '말레이시아 링깃'], ['IDR', '인도네시아 루피아'], ['HKD', '홍콩 달러'], ['LAK', '라오스 킵'], ['KHR', '캄보디아 리엘'], ['MNT', '몽골 투그릭'], ['TRY', '튀르키예 리라'], ['GBP', '영국 파운드'], ['CHF', '스위스 프랑'], ['CZK', '체코 코루나'], ['AUD', '호주 달러'], ['NZD', '뉴질랜드 달러'], ['CAD', '캐나다 달러']];
 // 여행지마다 쓰는 돈. 달러는 어느 나라든 함께 넣습니다.
 const PLACES = [['국내', ''], ['태국', 'THB'], ['베트남', 'VND'], ['일본', 'JPY'], ['중국', 'CNY'], ['대만', 'TWD'], ['필리핀', 'PHP'], ['싱가포르', 'SGD'], ['말레이시아', 'MYR'], ['인도네시아', 'IDR'], ['홍콩', 'HKD'], ['라오스', 'LAK'], ['캄보디아', 'KHR'], ['몽골', 'MNT'], ['미국', 'USD'], ['유럽(유로)', 'EUR'], ['튀르키예', 'TRY'], ['영국', 'GBP'], ['스위스', 'CHF'], ['체코', 'CZK'], ['호주', 'AUD'], ['뉴질랜드', 'NZD'], ['캐나다', 'CAD']];
@@ -600,10 +601,20 @@ function paint() {
   const s = $('.sheet');
   if (s) s.scrollLeft = was ? spot : year === new Date().getFullYear() && s.scrollWidth > s.clientWidth ? Math.max(0, ($('.now', s)?.offsetLeft || 0) - 180) : 0;
 }
+// 추가한 모임은 화면 파일을 함께 쓰므로 이름, 색, 주소를 여기서 맞춥니다.
+function wear(look) {
+  NAME = look.name;
+  document.title = `${NAME} 회비`;
+  dress(look);
+  $('.brand').textContent = NAME;
+  $('#back').textContent = `${NAME} 화면으로`;
+  document.querySelectorAll('.brand, #back').forEach((a) => { a.href = `./${WHICH}${io.admin ? '#preview' : ''}`; });
+}
 enterFee((fee, tools) => {
   if (queue.length) return; // 고치던 것이 있으면 저장할 때 새 자료와 맞춥니다
   ({ at, can, me } = fee);
   io = tools;
+  if (fee.look) wear(fee.look);
   keep = null;
   d = clean(fee.data);
   can = sees = Boolean(can || io.admin); // 관리자는 총무와 권한이 같습니다

@@ -1,5 +1,5 @@
 // 모임 자료의 모양을 한 가지로 맞추고 날짜를 읽습니다. 회원 화면과 관리자 화면이 함께 씁니다.
-import { SECTIONS } from './groups.js?v=18';
+import { GROUPS, SECTIONS } from './groups.js?v=19';
 
 const pad = (n) => String(n).padStart(2, '0');
 // '2026. 10. 9.', '2026-10', '2026' → '2026-10-09', '2026-10', '2026'. 읽을 수 없으면 빈 글자
@@ -29,10 +29,10 @@ export const newest = (a, b) => (b.date || '').localeCompare(a.date || '');
 
 const LISTS = ['links', 'notices', 'schedule', 'photos', 'albums', 'records', 'pages'];
 // 회비를 쓰는 모임의 바로가기는 이 순서로 놓고, 다른 버튼은 관리자가 정한 순서대로 뒤에 둡니다.
-export const FEE_GROUPS = ['gosamo', 'sarang', 'eagle', 'romantic', 'korean', 'flower']; // 회비 자료를 넣기 전에도 회비 버튼이 나옵니다
+export const FEE_GROUPS = GROUPS.filter((g) => g.fee).map((g) => g.id); // 회비 자료를 넣기 전에도 회비 버튼이 나옵니다
 const LINK_ORDER = ['밴드', '카페', '회비', '연락처'];
 const place = (l) => (LINK_ORDER.indexOf(l.name.trim()) + 1) || 99;
-export const sortLinks = (group, list) => (FEE_GROUPS.includes(group) ? [...list].sort((a, b) => place(a) - place(b)) : list);
+export const sortLinks = (list) => [...list].sort((a, b) => place(a) - place(b));
 // 처음에 data.js로 올린 자료도 새 모양으로 바꿉니다. 서버에는 관리자 화면에서 저장할 때 새 모양으로 남습니다.
 export function normalize(group, data, images = {}) {
   let d = data?.v === 2 ? structuredClone(data) : data ? { v: 2, ...OLD[group]?.(data, (n) => images[n] || '') } : { v: 2 };
@@ -41,7 +41,8 @@ export function normalize(group, data, images = {}) {
   for (const k of LISTS) d[k] = (Array.isArray(d[k]) ? d[k] : []).map((x, i) => ({ ...x, id: x.id || `${k[0]}${i}` }));
   if (!d.tidy && (group === 'gosamo' || group === 'sarang')) d.links = d.links.filter((l) => l.name !== '일지'); // 예전 구글 문서 '일지' 버튼은 뺍니다. 나중에 새로 넣은 것은 그대로 둡니다
   d.tidy = 1;
-  d.links = sortLinks(group, d.links.map((l) => (l.name === '회비' && /잔액/.test(l.note || '') ? { ...l, note: '' } : l)));
+  d.links = d.links.map((l) => (l.name === '회비' && /잔액/.test(l.note || '') ? { ...l, note: '' } : l));
+  if (FEE_GROUPS.includes(group)) d.links = sortLinks(d.links);
   const had = Array.isArray(d.sections) ? d.sections.filter((s) => SECTIONS[s.id]) : [];
   d.sections = [...had, ...Object.keys(SECTIONS).filter((id) => !had.some((s) => s.id === id)).map((id) => ({ id }))];
   return d;

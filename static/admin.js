@@ -1,12 +1,13 @@
 // 모임 관리: 첫 화면, 회원, 백업. 게시물 편집은 editor.js에 있습니다.
-import { $, ask, dialog, el, toast } from './common.js?v=18';
-import { GROUPS } from './groups.js?v=18';
-import { photoLoader } from './photos.js?v=18';
-import { contentTab, load } from './editor.js?v=18';
-import { backupTab, saveBackup } from './backup.js?v=18';
-import { qrSvg } from './qr.js?v=18';
-import { feeTab } from './admin-fee.js?v=18';
-import { ledgerTab } from './admin-ledger.js?v=18';
+import { $, ask, dialog, el, toast } from './common.js?v=19';
+import { ARTS, COLORS, GROUPS } from './groups.js?v=19';
+import { photoLoader } from './photos.js?v=19';
+import { contentTab, load } from './editor.js?v=19';
+import { backupTab, saveBackup } from './backup.js?v=19';
+import { blank } from './fee-model.js?v=19';
+import { qrSvg } from './qr.js?v=19';
+import { feeTab } from './admin-fee.js?v=19';
+import { ledgerTab } from './admin-ledger.js?v=19';
 
 const KEY = 'moim-admin', TABS = [['content', '내용 편집'], ['members', '회원'], ['backup', '백업과 복원']];
 let state = null, turn = 0;
@@ -60,10 +61,11 @@ addEventListener('hashchange', () => {
 // 순서를 정해 두었으면 그대로 놓고, 그 뒤에 생긴 모임은 맨 뒤에 둡니다.
 const known = () => {
   const place = (g) => (state.order || []).indexOf(g.id) + 1 || 99;
-  return [...GROUPS, ...state.groups.filter((s) => s.added).map((s) => ({ id: s.id, name: s.name, added: true }))].sort((a, b) => place(a) - place(b));
+  return [...GROUPS, ...state.groups.filter((s) => s.added).map((s) => ({ id: s.id, name: s.name, added: true, fee: Boolean(s.fee), blank: true }))].sort((a, b) => place(a) - place(b));
 };
 const infoOf = (g) => state.groups.find((x) => x.id === g.id);
 const pageOf = (g) => (g.added ? `group/?g=${g.id}` : `${g.id}/`);
+export const feeUrl = (g) => (g.added ? `group/fee.html?g=${g.id}#admin` : `${g.id}/fee.html#admin`);
 export async function route() {
   if (!state) return;
   const [id, tab = 'content'] = location.hash.slice(1).split('/'), g = known().find((x) => x.id === id), my = ++turn;
@@ -86,13 +88,13 @@ const oldServer = () => el('p', { class: 'warn' }, '구글 서버 코드가 예�
 function home() {
   const go = (href, label, props = {}) => el('a', { class: 'btn', href, ...props }, label);
   const now = state.version >= 7;
-  $('#view').replaceChildren(el('div', { class: 'title' }, el('h1', {}, '모임 고르기'), el('div', { class: 'row' }, now && el('button', { type: 'button', onclick: orderForm }, '순서 바꾸기'), now && el('button', { type: 'button', onclick: backupAll }, '모든 모임 백업'))), ...(state.version >= 8 ? [] : [oldServer()]), state.move ? movePanel() : '', finder(), todo(), el('ul', { class: 'groups' }, known().map((g) => {
+  $('#view').replaceChildren(el('div', { class: 'title' }, el('h1', {}, '모임 고르기'), el('div', { class: 'row' }, now && el('button', { type: 'button', onclick: orderForm }, '순서 바꾸기'), now && el('button', { type: 'button', onclick: backupAll }, '모든 모임 백업'), state.version >= 9 && el('button', { type: 'button', class: 'main', onclick: newGroup }, '모임 추가'))), ...(state.version >= 9 ? [] : [oldServer()]), state.move ? movePanel() : '', finder(), todo(), el('ul', { class: 'groups' }, known().map((g) => {
     const s = infoOf(g) || { users: [] };
     return el('li', {}, el('h2', {}, g.name),
       el('p', {}, s.at ? `회원 ${s.users.length}명, 사진 ${s.photos}장` : '아직 올린 내용이 없습니다. 백업과 복원에서 폴더를 가져오거나 바로 만들어 보세요.', s.at && el('br'), s.at && `${when(s.at)}에 고침`),
       el('div', { class: 'row' }, go(`#${g.id}/content`, '내용 편집', { class: 'btn main' }), g.fee && go(`#${g.id}/fee`, '회비'), g.ledger && go(`#${g.id}/ledger`, '가계부'), go(`#${g.id}/members`, '회원'), go(`#${g.id}/backup`, '백업'), el('button', { type: 'button', 'aria-label': `${g.name} 회원 페이지 주소 복사`, onclick: () => copyLink(g) }, '주소 복사'),
-        g.added && el('button', { type: 'button', onclick: () => groupForm(g) }, '이름 바꾸기'), g.added && !s.users.length && el('button', { type: 'button', class: 'danger', onclick: () => dropGroup(g) }, '모임 삭제')));
-  })), ...(state.version >= 3 ? [el('p', {}, el('button', { type: 'button', onclick: () => groupForm() }, '모임 추가'))] : []));
+        g.added && el('button', { type: 'button', onclick: () => groupForm(g) }, '모임 설정'), g.added && !s.users.length && el('button', { type: 'button', class: 'danger', onclick: () => dropGroup(g) }, '모임 삭제')));
+  })), ...[]);
 }
 const addressOf = (g) => new URL(pageOf(g), location.href.split('#')[0]).href;
 async function copyLink(g) {
@@ -119,16 +121,15 @@ function movePanel() {
   } }, '사진 옮기기');
   return el('section', { class: 'panel' }, el('h2', {}, '사진 보관 자리 옮기기'), el('p', {}, '구글 시트에 있는 사진을 내 구글 드라이브의 비공개 폴더로 옮깁니다. 한 번만 하면 되고, 옮기는 동안에도 회원 화면은 그대로 열립니다.'), button, say);
 }
-// 모든 모임에서 회원을 이름으로 찾습니다.
+// 모임과 회원을 이름으로 찾습니다. 모임이 많아져도 여기서 바로 갑니다.
 function finder() {
   const people = known().flatMap((g) => (infoOf(g)?.users || []).map((u) => ({ g, u }))), out = el('ul', { class: 'items found', hidden: true }), flat = (s) => s.normalize('NFC').replace(/\s+/g, '');
-  if (!people.length) return '';
-  const input = el('input', { type: 'search', autocomplete: 'off', placeholder: '회원 이름', oninput: () => {
-    const word = flat(input.value), hit = word ? people.filter((p) => flat(p.u.name).includes(word)) : [];
+  const input = el('input', { type: 'search', autocomplete: 'off', placeholder: '모임이나 회원 이름', oninput: () => {
+    const word = flat(input.value), hit = word ? people.filter((p) => flat(p.u.name).includes(word)) : [], groups = word ? known().filter((g) => flat(g.name).includes(word)) : [];
     out.hidden = !word;
-    out.replaceChildren(...(hit.length ? hit.slice(0, 30).map(({ g, u }) => el('li', {}, el('div', { class: 'what' }, el('b', {}, u.name), el('small', {}, [g.name, statusOf(u)].join(', '))), el('a', { class: 'btn', href: `#${g.id}/members` }, '회원 관리'))) : [el('li', {}, '찾는 회원이 없습니다.')]));
+    out.replaceChildren(...groups.map((g) => el('li', {}, el('div', { class: 'what' }, el('b', {}, g.name), el('small', {}, '모임')), el('a', { class: 'btn', href: `#${g.id}/content` }, '내용 편집'))), ...(hit.length ? hit.slice(0, 30).map(({ g, u }) => el('li', {}, el('div', { class: 'what' }, el('b', {}, u.name), el('small', {}, [g.name, statusOf(u)].join(', '))), el('a', { class: 'btn', href: `#${g.id}/members` }, '회원 관리'))) : groups.length ? [] : [el('li', {}, '찾는 모임이나 회원이 없습니다.')]));
   } });
-  return el('section', { class: 'panel find' }, el('label', { class: 'm-field' }, el('span', {}, '모든 모임에서 회원 찾기'), input), out);
+  return el('section', { class: 'panel find' }, el('label', { class: 'm-field' }, el('span', {}, '모임, 회원 찾기'), input), out);
 }
 const statusOf = (u) => [!u.active ? '중지됨' : u.expired ? '임시 PIN 기간 지남' : u.waiting ? '첫 로그인 전' : '사용 중', u.locked && '잠김'].filter(Boolean).join(', ');
 // 손이 가야 하는 일만 모읍니다. 없으면 나오지 않습니다.
@@ -185,16 +186,68 @@ async function backupAll(e) {
   } catch (err) { toast(err.message); }
   route();
 }
+// 새 모임을 한 번에 만듭니다: 모임 → 표지와 바로가기 → 회원 → 빈 회비 장부. 화면 파일은 group 폴더를 함께 씁니다.
+function newGroup() {
+  const error = el('p', { class: 'm-error', role: 'alert', hidden: true }), button = el('button', { class: 'm-main' }, '만들기');
+  const line = (label, node, hint) => el('label', { class: 'm-field' }, el('span', {}, label), node, hint && el('small', {}, hint)), choose = (name, list) => el('select', { name }, list.map(([v, t]) => el('option', { value: v }, t)));
+  const names = () => form.names.value.split('\n').map((v) => v.trim()).filter(Boolean);
+  const form = el('form', { onsubmit: async (e) => {
+    e.preventDefault();
+    error.hidden = true;
+    const list = names(), flat = list.map((v) => v.replace(/\s+/g, '')), url = form.band.value.trim(), fee = form.fee.checked, title = form.title_.value.trim();
+    const stop = (text) => { error.textContent = text; error.hidden = false; };
+    if (new Set(flat).size !== flat.length) return stop('회원 이름을 두 번 적었습니다. 같은 이름은 홍길동A처럼 구분해 주세요.');
+    if (list.some((v) => !/[가-힣A-Za-z]/.test(v) || v.length > 30)) return stop('회원 이름은 한 줄에 한 명씩, 30자까지 적어 주세요.');
+    if (list.length > 100) return stop('회원은 한 번에 100명까지 등록할 수 있습니다.');
+    if (url && !/^https?:\/\/\S+$/i.test(url)) return stop('밴드 주소는 https://로 시작해야 합니다.');
+    button.disabled = true;
+    let g = null, issued = [];
+    const say = (t) => { button.textContent = t; };
+    try {
+      await working(async () => {
+        const like = known().find((x) => x.id === form.like.value);
+        say('구성을 준비하는 중…');
+        const sections = like ? (await load(like)).data.sections : undefined;
+        say('모임을 만드는 중…');
+        const made = await api('group', { name: title, fee });
+        setState(made.state);
+        g = known().find((x) => x.id === made.id);
+        setState((await api('publish', { group: g.id, base: 0, what: '새 모임', data: { v: 2, tidy: 1, cover: { title, text: form.text.value.trim(), color: form.color.value, art: form.art.value }, links: url ? [{ id: 'l1', name: '밴드', note: '', url }] : [], ...(sections ? { sections } : {}) } })).state);
+        if (list.length) { say('회원을 등록하는 중…'); const r = await api('add', { group: g.id, names: list }); issued = r.issued; setState(r.state); }
+        if (fee && list.length) { say('회비 장부를 만드는 중…'); await api('fee/save', { group: g.id, data: blank(issued.map((p) => p.name)), base: 0, keep: true, what: '빈 장부로 시작' }); setState(await api('state')); }
+      });
+      toast(`${title} 모임을 만들었습니다.`);
+    } catch (err) {
+      if (!g) { stop(err.message); button.disabled = false; say('만들기'); return; }
+      toast(`모임은 만들었지만 일부를 마치지 못했습니다. 이 화면에서 이어서 해 주세요. (${err.message})`);
+    }
+    d.close();
+    if (!sessionStorage.getItem(KEY)) return;
+    location.hash = `${g.id}/${list.length && !issued.length ? 'members' : 'content'}`;
+    if (issued.length) pins(g, issued);
+  } },
+  line('모임 이름', el('input', { name: 'title_', maxlength: 30, required: true, autocomplete: 'off' })),
+  line('소개 글(선택)', el('input', { name: 'text', maxlength: 200, autocomplete: 'off' })),
+  line('밴드 주소(선택)', el('input', { name: 'band', maxlength: 1000, inputmode: 'url', placeholder: 'https://', autocomplete: 'off' })),
+  el('div', { class: 'pair' }, line('모임 색', choose('color', COLORS)), line('표지 무늬', choose('art', ARTS))),
+  line('영역 이름과 순서', choose('like', [['', '기본 구성'], ...known().filter((g) => infoOf(g)?.at).map((g) => [g.id, `${g.name}처럼`])]), '글, 사진, 회원은 가져오지 않습니다.'),
+  el('label', { class: 'm-check' }, el('input', { type: 'checkbox', name: 'fee', checked: true }), el('span', {}, '회비 쓰기', el('small', {}, '바로가기에 회비가 나오고 빈 장부로 시작합니다. 나중에 바꿀 수 있습니다.'))),
+  line('회원(선택)', el('textarea', { name: 'names', rows: 4 }), '한 줄에 한 명씩 적으면 등록하고 임시 PIN을 보여 드립니다. 나중에 등록해도 됩니다.'), error,
+  el('div', { class: 'm-actions' }, el('button', { type: 'button', onclick: () => d.close() }, '취소'), button));
+  const d = dialog('모임 추가', form);
+  d.addEventListener('cancel', (e) => { if (busy) e.preventDefault(); });
+}
 function groupForm(g) {
-  const error = el('p', { class: 'm-error', role: 'alert', hidden: true }), button = el('button', { class: 'm-main' }, g ? '바꾸기' : '추가하기'), name = el('input', { name: 'name', maxlength: 30, required: true, autocomplete: 'off' });
-  name.value = g?.name || '';
-  const d = dialog(g ? '모임 이름 바꾸기' : '모임 추가', el('form', { onsubmit: async (e) => {
+  const error = el('p', { class: 'm-error', role: 'alert', hidden: true }), button = el('button', { class: 'm-main' }, '저장'), name = el('input', { name: 'name', maxlength: 30, required: true, autocomplete: 'off' }), fee = el('input', { type: 'checkbox', checked: g.fee });
+  name.value = g.name;
+  const d = dialog('모임 설정', el('form', { onsubmit: async (e) => {
     e.preventDefault();
     error.hidden = true;
     button.disabled = true;
-    try { setState((await working(() => api('group', { id: g?.id, name: name.value }))).state); d.close(); route(); toast(g ? '바꿨습니다.' : '모임을 추가했습니다. 내용을 만들고 회원을 등록해 주세요.'); } catch (err) { error.textContent = err.message; error.hidden = false; }
+    try { setState((await working(() => api('group', { id: g.id, name: name.value, fee: fee.checked }))).state); d.close(); route(); toast('바꿨습니다.'); } catch (err) { error.textContent = err.message; error.hidden = false; }
     button.disabled = false;
-  } }, el('label', { class: 'm-field' }, el('span', {}, '모임 이름'), name), g ? null : el('p', {}, '회원 페이지 주소는 자동으로 만들어집니다. 회원을 등록하면 주소가 든 안내 글을 복사할 수 있습니다.'), error,
+  } }, el('label', { class: 'm-field' }, el('span', {}, '모임 이름'), name, el('small', {}, '회원 화면의 큰 제목은 내용 편집 > 표지에서 바꿉니다.')),
+  el('label', { class: 'm-check' }, fee, el('span', {}, '회비 쓰기', el('small', {}, '끄면 회원 화면에서 회비가 사라집니다. 적어 둔 장부는 지우지 않습니다.'))), error,
   el('div', { class: 'm-actions' }, el('button', { type: 'button', onclick: () => d.close() }, '취소'), button)));
 }
 async function dropGroup(g) {

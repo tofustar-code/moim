@@ -9,6 +9,8 @@ export const GROUPS = [
   { id: 'korean', name: '국어과', folder: '6. 국어과', fee: true },
   { id: 'flower', name: '꽃보다서여', folder: '7. 꽃보다서여', fee: true },
 ];
+// 추가한 모임의 표지 무늬. page.css의 [data-art=…]와 이름이 같습니다.
+export const ARTS = [['', '동그라미'], ['wave', '물결'], ['arc', '부채'], ['grid', '격자'], ['plain', '무늬 없음']];
 // 표지에서 고르는 모임 색
 export const COLORS = [['', '기본 색'], ['#234b43', '초록'], ['#8c3a2e', '벽돌'], ['#1f3f73', '남색'], ['#3a4a5e', '청회색'], ['#5b3a66', '보라'], ['#6b4a2a', '갈색'], ['#17595f', '청록'], ['#ad2f5b', '진분홍']];
 // 회원 화면의 영역. 관리자 화면에서 이름과 순서를 바꾸거나 숨길 수 있습니다.

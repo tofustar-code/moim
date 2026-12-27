@@ -1,15 +1,15 @@
 // 게시물 편집: 영역마다 추가, 수정, 삭제, 순서 바꾸기. 저장하면 회원 화면에 바로 나옵니다.
-import { $, dialog, el, toast } from './common.js?v=18';
-import { COLORS, SECTIONS } from './groups.js?v=18';
-import { asDate, dayText, isFull, newId, newest, normalize, posCss, posOf, toDay, today } from './model.js?v=18';
-import { api, pictures, route, savedAt, setState, working } from './admin.js?v=18';
-import { uploadPhotos } from './upload.js?v=18';
+import { $, dialog, el, toast } from './common.js?v=19';
+import { ARTS, COLORS, SECTIONS } from './groups.js?v=19';
+import { asDate, dayText, isFull, newId, newest, normalize, posCss, posOf, toDay, today } from './model.js?v=19';
+import { api, pictures, route, savedAt, setState, working } from './admin.js?v=19';
+import { uploadPhotos } from './upload.js?v=19';
 
 const POS = { img: 'pos', img2: 'pos2', img3: 'pos3' }; // 표지 사진과 보일 부분
 // 입력 칸: [이름, 제목, 종류, 설명]
 const DAY_HINT = '일이나 월을 모르면 2026-10, 2026처럼 적어도 됩니다.';
 const KINDS = {
-  cover: { name: '표지', one: '표지', fields: [['title', '모임 이름', 'text!'], ['text', '소개 글', 'text'], ['since', '모임을 시작한 날', 'day', '적으면 함께한 날 수가 나옵니다.'], ['img', '표지 사진', 'photo', '가로로 찍은 큰 사진(가로 1600픽셀 이상)이 가장 선명합니다. 카카오톡으로 받은 사진보다 휴대폰에 있는 원본이 좋습니다.'], ['caption', '사진 설명', 'text'], ['img2', '사진 2', 'photo'], ['img3', '사진 3', 'photo'], ['color', '모임 색', 'color', '표지 바탕과 강조에 쓰입니다.']] },
+  cover: { name: '표지', one: '표지', fields: [['title', '모임 이름', 'text!'], ['text', '소개 글', 'text'], ['since', '모임을 시작한 날', 'day', '적으면 함께한 날 수가 나옵니다.'], ['img', '표지 사진', 'photo', '가로로 찍은 큰 사진(가로 1600픽셀 이상)이 가장 선명합니다. 카카오톡으로 받은 사진보다 휴대폰에 있는 원본이 좋습니다.'], ['caption', '사진 설명', 'text'], ['img2', '사진 2', 'photo'], ['img3', '사진 3', 'photo'], ['color', '모임 색', 'color', '표지 바탕과 강조에 쓰입니다.'], ['art', '표지 무늬', 'art']] },
   schedule: { name: '일정', one: '일정', fields: [['name', '모임 이름', 'text!'], ['start', '날짜', 'day', '정해지지 않았으면 비우거나 2026-11처럼 월까지만 적으세요.'], ['end', '마지막 날', 'day', '하루 모임이면 비워 두세요.'], ['place', '장소', 'text'], ['note', '안내', 'long'], ['url', '공지 주소', 'url'], ['img', '안내 그림', 'photo'], ['cancelled', '취소된 모임', 'check']],
     sort: (a, b) => (b.start || '9999').localeCompare(a.start || '9999'), title: (x) => x.name, info: (x) => [x.start ? dayText(x.start) + (x.end ? ` ~ ${dayText(x.end)}` : '') : '날짜 미정', x.place, x.cancelled && '취소', isFull(x.end || x.start) && asDate(x.end || x.start) < today() && '지난 모임'] },
   notices: { name: '공지', one: '공지', fields: [['title', '제목', 'text!'], ['date', '날짜', 'day'], ['body', '내용', 'long'], ['img', '사진', 'photo'], ['url', '관련 주소', 'url'], ['pin', '중요 공지로 맨 위에 두기', 'check']],
@@ -125,6 +125,7 @@ function field([key, label, type, hint], value) {
   let input, extra = null;
   if (t === 'long') input = el('textarea', { name: key, rows: 6, maxlength: 5000 });
   else if (t === 'color') input = el('select', { name: key }, COLORS.map(([v, name]) => el('option', { value: v }, name)));
+  else if (t === 'art') input = el('select', { name: key }, ARTS.map(([v, name]) => el('option', { value: v }, name)));
   else if (t === 'album') { input = el('select', { name: key }, el('option', { value: '' }, '없음'), d.albums.map((a) => el('option', { value: a.id }, a.name))); if (!d.albums.length) hint = "먼저 '앨범' 영역에서 앨범을 만들면 고를 수 있습니다."; }
   else input = el('input', { name: key, maxlength: t === 'url' ? 1000 : 200, autocomplete: 'off', inputmode: t === 'url' ? 'url' : null, placeholder: t === 'day' ? '2026-10-09' : t === 'url' ? 'https://' : null });
   if (t === 'kind') { const id = `kinds${listNo++}`; input.setAttribute('list', id); extra = el('datalist', { id }, [...new Set(d[open].map((x) => x.kind).filter(Boolean))].map((v) => el('option', { value: v }))); }
@@ -210,7 +211,7 @@ function formDialog(title, content, onsave) {
   return box_;
 }
 function edit(kind, x) {
-  const k = KINDS[kind], now = x || (['notices', 'photos', 'records'].includes(kind) ? { date: dayNow() } : {}), fields = k.fields.map((f) => field(f, now[f[0]]));
+  const k = KINDS[kind], now = x || (['notices', 'photos', 'records'].includes(kind) ? { date: dayNow() } : {}), fields = k.fields.filter((f) => f[2] !== 'art' || g.added).map((f) => field(f, now[f[0]]));
   formDialog(x ? `${k.one} 수정` : `${k.one} 추가`, fields.map((f) => f.node), async (form, say) => {
     const next = { ...x, id: x?.id || newId() };
     for (const f of fields) next[f.key] = f.read(form);

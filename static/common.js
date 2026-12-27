@@ -1,5 +1,5 @@
 // 회원 페이지와 관리자 화면이 함께 쓰는 기능
-import { SERVER } from './config.js?v=18';
+import { SERVER } from './config.js?v=19';
 
 // 조금 오래된 브라우저(2022년 이전)에는 없는 기능을 채웁니다.
 AbortSignal.timeout ??= (ms) => { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; };
@@ -27,6 +27,14 @@ export function el(tag, props = {}, ...children) {
 }
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 export const link = (u) => (/^https?:\/\//i.test(String(u)) ? esc(u) : '#'); // 웹 주소가 아니면 열지 않습니다
+
+// 추가한 모임의 색과 무늬를 입힙니다. 회원 화면과 회비 화면이 함께 씁니다.
+export function dress({ color = '', art = '' } = {}) {
+  const root = document.documentElement;
+  if (/^#[0-9a-f]{6}$/i.test(color)) root.style.setProperty('--main', color); else root.style.removeProperty('--main');
+  if (root.dataset.group) return; // 전용 주소 모임의 무늬는 HTML에 적혀 있습니다
+  if (/^[a-z]{1,10}$/.test(art)) root.dataset.art = art; else delete root.dataset.art;
+}
 
 function deviceName() {
   const ua = navigator.userAgent;

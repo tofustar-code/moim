@@ -1,12 +1,13 @@
 // 회원 로그인과 사진 불러오기. 모임 내용과 사진은 로그인한 뒤에만 서버에서 받습니다.
-import { $, ask, dialog, el, toast } from './common.js?v=18';
-import { named } from './named.js?v=18';
-import { normalize } from './model.js?v=18';
-import { photoLoader } from './photos.js?v=18';
+import { $, ask, dialog, el, toast } from './common.js?v=19';
+import { named } from './named.js?v=19';
+import { normalize } from './model.js?v=19';
+import { photoLoader } from './photos.js?v=19';
 
 // 관리자 화면에서 추가한 모임은 group/?g=모임번호 주소를 씁니다.
-const GROUP = document.documentElement.dataset.group || (/^g[0-9a-f]{8}$/.exec(new URLSearchParams(location.search).get('g')) || [''])[0], KEY = `moim-${GROUP}-token`, BOX = `moim-${GROUP}-pics`, HOME = `moim-${GROUP}-home`, FEE = `moim-${GROUP}-fee2`;
+const OWN = document.documentElement.dataset.group, GROUP = OWN || (/^g[0-9a-f]{8}$/.exec(new URLSearchParams(location.search).get('g')) || [''])[0], KEY = `moim-${GROUP}-token`, BOX = `moim-${GROUP}-pics`, HOME = `moim-${GROUP}-home`, FEE = `moim-${GROUP}-fee2`;
 for (const s of ['localStorage', 'sessionStorage']) try { window[s].removeItem(`moim-${GROUP}-fee`); } catch { /* 장부 전체를 담아 두던 예전 보관함은 지웁니다 */ }
+export const WHICH = OWN ? '' : `?g=${GROUP}`; // 추가한 모임은 화면을 옮겨 다닐 때 모임 번호를 달고 다닙니다
 const token = () => sessionStorage.getItem(KEY) || localStorage.getItem(KEY) || '';
 const kept = () => Boolean(localStorage.getItem(KEY)); // 자동 접속 기기에만 사진을 보관합니다
 const api = (action, body) => ask(action, body, { token: token() });
@@ -162,6 +163,7 @@ export async function enter(draw) {
 // ---------- 회비 ----------
 // 회비 화면(fee.html)이 씁니다. 관리자 화면에서 열면 관리자로, 그 밖에는 회원으로 들어갑니다.
 export async function enterFee(draw) {
+  if (!GROUP) { document.body.append(el('p', { class: 'm-wait' }, '주소가 올바르지 않습니다. 모임 화면에서 다시 들어와 주세요.')); return; }
   const key = () => sessionStorage.getItem('moim-admin') || '', admin = location.hash === '#admin' && Boolean(key());
   const io = {
     admin,
@@ -189,9 +191,9 @@ export async function enterFee(draw) {
   try {
     let fee = await io.read(saved?.at);
     note.remove();
-    if (fee.same) { fee = { ...saved, can: fee.can, me: fee.me }; if (Boolean(fee.can) !== Boolean(saved.can)) open(fee); io.keep(fee); return; }
+    if (fee.same) { fee = { ...saved, can: fee.can, me: fee.me, look: fee.look }; if (Boolean(fee.can) !== Boolean(saved.can) || JSON.stringify(fee.look) !== JSON.stringify(saved.look)) open(fee); io.keep(fee); return; }
     if (!admin && !saved && !$('#account').textContent) setupAccount(fee.me.name);
-    if (!fee.data) { document.body.classList.add('locked'); $('.m-wait')?.remove(); document.body.append(el('p', { class: 'm-wait' }, '아직 회비 자료가 없습니다. 관리자에게 알려 주세요.', el('br'), el('a', { href: './' }, '모임 화면으로'))); return; }
+    if (!fee.data) { document.body.classList.add('locked'); $('.m-wait')?.remove(); document.body.append(el('p', { class: 'm-wait' }, '아직 회비 자료가 없습니다. 관리자에게 알려 주세요.', el('br'), el('a', { href: `./${WHICH}` }, '모임 화면으로'))); return; }
     io.keep(fee);
     open(fee);
   } catch (e) {
