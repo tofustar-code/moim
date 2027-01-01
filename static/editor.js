@@ -1,9 +1,9 @@
 // 게시물 편집: 영역마다 추가, 수정, 삭제, 순서 바꾸기. 저장하면 회원 화면에 바로 나옵니다.
-import { $, dialog, el, toast } from './common.js?v=23';
-import { ARTS, COLORS, SECTIONS } from './groups.js?v=23';
-import { asDate, asking, dayText, isFull, late, nudge, silent, newId, newest, normalize, posCss, posOf, toDay, today } from './model.js?v=23';
-import { api, pictures, route, savedAt, setState, working } from './admin.js?v=23';
-import { uploadPhotos } from './upload.js?v=23';
+import { $, dialog, el, toast } from './common.js?v=24';
+import { ARTS, COLORS, SECTIONS } from './groups.js?v=24';
+import { asDate, asking, dayText, isFull, late, nudge, silent, newId, newest, normalize, posCss, posOf, toDay, today } from './model.js?v=24';
+import { api, pictures, route, savedAt, setState, working } from './admin.js?v=24';
+import { uploadPhotos } from './upload.js?v=24';
 
 const POS = { img: 'pos', img2: 'pos2', img3: 'pos3' }; // 표지 사진과 보일 부분
 // 입력 칸: [이름, 제목, 종류, 설명]

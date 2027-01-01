@@ -1,5 +1,5 @@
 // 회원 페이지와 관리자 화면이 함께 쓰는 기능
-import { SERVER } from './config.js?v=23';
+import { SERVER } from './config.js?v=24';
 
 // 조금 오래된 브라우저(2022년 이전)에는 없는 기능을 채웁니다.
 AbortSignal.timeout ??= (ms) => { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; };
@@ -47,7 +47,7 @@ function deviceName() {
   return `${os} · ${app}`;
 }
 
-const READS = new Set(['home', 'photos', 'smalls', 'admin/state', 'admin/logs', 'admin/have', 'admin/content', 'admin/photos', 'admin/smalls', 'admin/versions', 'fee', 'admin/fee', 'admin/fee/versions', 'ledger', 'admin/ledger', 'admin/photo', 'admin/tidy', 'admin/clean']); // 뒤의 셋은 두 번 보내도 결과가 같습니다
+const READS = new Set(['home', 'photos', 'smalls', 'admin/state', 'admin/logs', 'admin/have', 'admin/content', 'admin/photos', 'admin/smalls', 'admin/versions', 'fee', 'admin/fee', 'admin/fee/versions', 'ledger', 'admin/ledger', 'band', 'bandpic', 'pack', 'admin/band', 'admin/photo', 'admin/tidy', 'admin/clean']); // pack과 뒤의 셋은 두 번 보내도 결과가 같습니다
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 export async function ask(action, body = {}, keys = {}) {
   if (!SERVER) throw Object.assign(new Error('아직 준비 중입니다. 관리자가 서버 주소를 넣으면 들어올 수 있습니다.'), { status: 503 });

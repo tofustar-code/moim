@@ -1,14 +1,14 @@
 // 모임 관리: 첫 화면, 회원, 백업. 게시물 편집은 editor.js에 있습니다.
-import { $, EDITION, FILES, ask, dialog, el, toast } from './common.js?v=23';
-import { ARTS, COLORS, GROUPS } from './groups.js?v=23';
-import { photoLoader } from './photos.js?v=23';
-import { contentTab, load } from './editor.js?v=23';
-import { backupTab, saveBackup } from './backup.js?v=23';
-import { blank } from './fee-model.js?v=23';
-import { qrSvg } from './qr.js?v=23';
-import { feeTab } from './admin-fee.js?v=23';
-import { ledgerTab } from './admin-ledger.js?v=23';
-import { almanacTab } from './almanac.js?v=23';
+import { $, EDITION, FILES, ask, dialog, el, toast } from './common.js?v=24';
+import { ARTS, COLORS, GROUPS } from './groups.js?v=24';
+import { photoLoader } from './photos.js?v=24';
+import { contentTab, load } from './editor.js?v=24';
+import { backupTab, saveBackup } from './backup.js?v=24';
+import { blank } from './fee-model.js?v=24';
+import { qrSvg } from './qr.js?v=24';
+import { feeTab } from './admin-fee.js?v=24';
+import { ledgerTab } from './admin-ledger.js?v=24';
+import { almanacTab } from './almanac.js?v=24';
 
 const KEY = 'moim-admin', TABS = [['content', '내용 편집'], ['members', '회원'], ['almanac', '연감'], ['backup', '백업과 복원']];
 let state = null, turn = 0;
@@ -89,7 +89,7 @@ const oldServer = () => el('p', { class: 'warn' }, '구글 서버 코드가 예�
 function home() {
   const go = (href, label, props = {}) => el('a', { class: 'btn', href, ...props }, label);
   const now = state.version >= 7;
-  $('#view').replaceChildren(el('div', { class: 'title' }, el('h1', {}, '모임 고르기'), el('div', { class: 'row' }, now && el('button', { type: 'button', onclick: orderForm }, '순서 바꾸기'), now && el('button', { type: 'button', onclick: backupAll }, '모든 모임 백업'), state.version >= 9 && el('button', { type: 'button', class: 'main', onclick: newGroup }, '모임 추가'))), ...(state.version >= 11 ? [] : [oldServer()]), state.move ? movePanel() : '', finder(), todo(), el('ul', { class: 'groups' }, known().map((g) => {
+  $('#view').replaceChildren(el('div', { class: 'title' }, el('h1', {}, '모임 고르기'), el('div', { class: 'row' }, now && el('button', { type: 'button', onclick: orderForm }, '순서 바꾸기'), now && el('button', { type: 'button', onclick: backupAll }, '모든 모임 백업'), state.version >= 12 && el('button', { type: 'button', onclick: bandForm }, '밴드 사진'), state.version >= 9 && el('button', { type: 'button', class: 'main', onclick: newGroup }, '모임 추가'))), ...(state.version >= 12 ? [] : [oldServer()]), state.move ? movePanel() : '', finder(), todo(), el('ul', { class: 'groups' }, known().map((g) => {
     const s = infoOf(g) || { users: [] };
     return el('li', {}, el('h2', {}, g.name),
       el('p', {}, s.at ? `회원 ${s.users.length}명, 사진 ${s.photos}장` : '아직 올린 내용이 없습니다. 백업과 복원에서 폴더를 가져오거나 바로 만들어 보세요.', s.at && el('br'), s.at && `${when(s.at)}에 고침`),
@@ -151,6 +151,31 @@ function todo() {
   return list.length ? el('details', { class: 'panel todo', open: list.length <= 5 }, el('summary', {}, `챙길 일 ${list.length}가지`), el('ul', { class: 'items' }, list)) : '';
 }
 const TAB_NAMES = { members: '회원', fee: '회비', backup: '백업' };
+// 모임마다 밴드를 골라 두면, 밴드에 올린 글의 사진이 회원 화면에 저절로 나옵니다.
+async function bandForm(e) {
+  const open = e.target;
+  open.disabled = true;
+  let info;
+  try { info = await api('band'); } catch (err) { toast(err.message); return; } finally { open.disabled = false; }
+  const error = el('p', { class: 'm-error', role: 'alert', hidden: true }), box = el('div', {}), close = () => d.close();
+  if (!info.ready) {
+    const d2 = dialog('밴드 사진 가져오기', el('p', {}, '아직 밴드 접속 토큰을 넣지 않았습니다. 아래 순서로 한 번만 준비합니다.'),
+      el('ol', {}, ['밴드 개발자 센터(developers.band.us)에 밴드 계정으로 로그인해 서비스를 등록합니다.', '등록한 서비스 화면에서 내 밴드 계정을 연결하고 접속 토큰(Access Token)을 복사합니다.', '모임 서버의 Apps Script에서 프로젝트 설정 > 스크립트 속성에 BAND_TOKEN이라는 이름으로 붙여 넣습니다.', '이 창을 다시 열어 모임마다 밴드를 고릅니다.'].map((t) => el('li', {}, t))),
+      el('p', {}, '토큰은 비밀번호와 같습니다. 이 화면이나 GitHub에는 적지 마세요.'), el('div', { class: 'm-actions' }, el('button', { type: 'button', onclick: () => d2.close() }, '닫기')));
+    return;
+  }
+  const row = (g) => {
+    const now = info.links[g.id], pick = el('select', {}, el('option', { value: '' }, '가져오지 않음'), info.bands.map((b) => el('option', { value: b.key, selected: now?.key === b.key }, b.name))), from = el('input', { type: 'date', value: now?.from || '' });
+    const say = el('small', { role: 'status' }, now ? `지금: ${now.name}` : ''), button = el('button', { type: 'button', onclick: async () => {
+      button.disabled = true; error.hidden = true;
+      try { const r = await working(() => api('band/link', { group: g.id, key: pick.value, from: from.value })); info.links = r.links; say.textContent = pick.value ? `연결했습니다. 사진 ${r.count}장이 보입니다.` : '가져오지 않습니다.'; } catch (err) { error.textContent = `${g.name}: ${err.message}`; error.hidden = false; }
+      button.disabled = false;
+    } }, '저장');
+    return el('fieldset', { class: 'm-band' }, el('legend', {}, g.name), el('label', { class: 'm-field' }, el('span', {}, '밴드'), pick), el('label', { class: 'm-field' }, el('span', {}, '이 날짜부터(비우면 최근 사진 모두)'), from), button, say);
+  };
+  box.append(...known().map(row));
+  const d = dialog('밴드 사진 가져오기', el('p', {}, '고른 밴드의 글에 올린 사진을 최근 것부터 90장까지 보여 줍니다. 밴드에서 지운 사진은 여기에서도 사라집니다. 새 사진은 길어도 한 시간 안에 나옵니다.'), error, box, el('div', { class: 'm-actions' }, el('button', { type: 'button', onclick: close }, '닫기')));
+}
 function orderForm() {
   const list = known(), box = el('ul', { class: 'items order' }), error = el('p', { class: 'm-error', role: 'alert', hidden: true }), save = el('button', { type: 'button', class: 'm-main' }, '저장');
   const draw = (focus) => {

@@ -1,17 +1,19 @@
 // 회원 화면. 모든 모임이 이 파일 하나를 함께 쓰고, 내용은 관리자 화면에서 고칩니다.
-import { $, dress, el, esc, link, toast } from './common.js?v=23';
-import { named } from './named.js?v=23';
-import { GROUPS, SECTIONS } from './groups.js?v=23';
-import { WHICH, enter, photoUrl, sendRsvp, watchPhotos } from './member.js?v=23';
-import { FEE_GROUPS, asDate, asking, dayText, isFull, isPast, lastDay, late, newest, nudge, silent, today, posCss, sortLinks } from './model.js?v=23';
+import { $, dress, el, esc, link, toast } from './common.js?v=24';
+import { named } from './named.js?v=24';
+import { GROUPS, SECTIONS } from './groups.js?v=24';
+import { WHICH, bandNew, bandPic, enter, photoUrl, sendPack, sendRsvp, watchPhotos } from './member.js?v=24';
+import { FEE_GROUPS, asDate, asking, dayText, isFull, isPast, lastDay, late, newest, nudge, silent, today, posCss, sortLinks } from './model.js?v=24';
 
 const out = 'target="_blank" rel="noopener noreferrer"', DAY = 864e5, FIRST_PHOTOS = 12, FIRST_YEARS = 4;
 const pic = (id, alt = '', full = false, pos = '') => `<img ${pos ? `data-pos="${esc(pos)}"` : ''} data-photo="${esc(id)}" ${full ? `data-full="${full}"` : ''} alt="${esc(alt)}" decoding="async">`;
 const more = (u, label) => (u ? `<a class="more" href="${link(u)}" ${out}>${label}</a>` : '');
 // 넣은 지 7일이 안 된 글, 바로가기, 사진, 기록에 붙는 new. 예전에 넣은 공지는 적힌 날짜로 봅니다
 const newTag = (day) => { const n = isFull(day) ? Math.round((today() - asDate(day)) / DAY) : -1; return n >= 0 && n < 7 ? ' <em class="tag new">new</em>' : ''; };
-let data, me, rsvp, preview, fee, ledger, people; // people: 총무에게만 오는 회원 명단
-const view = { filter: '', word: '', all: false, kind: '', years: false }; // 골라 보기 상태
+const YOUNG = document.documentElement.dataset.group === 'young'; // 영앤부는 여행 수첩 모양이고 상단에 밴드, 카페, 가계부만 둡니다
+const young = YOUNG ? await import('./atlas.js?v=24') : null; // 여행 지도와 준비물은 영앤부에서만 받습니다
+let data, me, rsvp, preview, fee, ledger, people, band, pack; // pack: 여행 준비물(영앤부), people: 총무에게만 오는 회원 명단, band: 밴드에서 온 사진
+const view = { filter: '', word: '', all: false, kind: '', years: false, atlas: '', stamps: false }; // 골라 보기 상태
 
 // ---------- 표지 ----------
 function since(s) {
@@ -20,13 +22,21 @@ function since(s) {
   const years = now.getFullYear() - from.getFullYear() - (now < new Date(now.getFullYear(), from.getMonth(), from.getDate()) ? 1 : 0);
   return `<p class="since">${from.getFullYear()}년 ${from.getMonth() + 1}월 ${from.getDate()}일부터 ${years > 0 ? `${years}년, ` : ''}${(Math.round((now - from) / DAY) + 1).toLocaleString('ko-KR')}일째</p>`;
 }
+// 영앤부 표지의 여권 칸: 시작한 날, 함께한 날, 남긴 사진
+function passport(s) {
+  const next = nextTrip(), left = next && daysTo(next);
+  const list = [next && ['다음 여행', left > 0 ? `${left}일 남음` : left === 0 ? '오늘 출발' : '여행 중'], isFull(s) && ['시작한 날', s.split('-').map(Number).join('. ') + '.'], isFull(s) && ['함께한 날', `${(Math.round((today() - asDate(s)) / DAY) + 1).toLocaleString('ko-KR')}일`], data.photos.length && ['남긴 사진', `${data.photos.length.toLocaleString('ko-KR')}장`]].filter(Boolean);
+  return list.length ? `<dl class="pass">${list.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>` : '';
+}
 function cover() {
   const c = data.cover, imgs = [[c.img, c.pos], [c.img2, c.pos2], [c.img3, c.pos3]].filter(([id]) => id);
-  return `<section class="cover${imgs.length ? '' : ' plain'}"><div class="wrap"><div><h1></h1>${c.text ? `<p>${esc(c.text)}</p>` : ''}${since(c.since)}</div>
+  return `<section class="cover${imgs.length ? '' : ' plain'}"><div class="wrap"><div><h1></h1>${c.text ? `<p>${esc(c.text)}</p>` : ''}${YOUNG ? passport(c.since) : since(c.since)}</div>
     ${imgs.length ? `<figure class="n${imgs.length}">${imgs.map(([id, pos], i) => pic(id, i ? '' : c.alt, 'cover', pos)).join('')}${c.caption ? `<figcaption>${esc(c.caption)}</figcaption>` : ''}</figure>` : ''}</div></section>`;
 }
 
 // ---------- 다음 모임 ----------
+const daysTo = (s) => Math.round((asDate(s.start) - today()) / DAY);
+const nextTrip = () => data.schedule.filter((s) => !isPast(s) && !s.cancelled && isFull(s.start)).sort((a, b) => a.start.localeCompare(b.start))[0];
 const span = (s) => dayText(s.start) + (s.end && s.end !== s.start ? ` ~ ${dayText(s.end)}` : '');
 function dueLine(s, mine) {
   if (!isFull(s.due)) return '';
@@ -46,7 +56,7 @@ function answers(s) {
 }
 function schedule() {
   const list = data.schedule.filter((s) => !isPast(s)).sort((a, b) => (a.start || '9').localeCompare(b.start || '9'));
-  if (!data.schedule.length) return '';
+  if (!data.schedule.length) return YOUNG ? '<p class="text">다음 여행이 정해지면 남은 날과 준비물이 여기에 나옵니다. 모임 관리의 영앤부 내용에서 일정을 넣어 주세요.</p>' : '';
   const next = list.find((s) => !s.cancelled && isFull(s.start)), rest = list.filter((s) => s !== next), ask = asking(data.schedule);
   const left = next && Math.round((asDate(next.start) - today()) / DAY);
   const main = next ? `<div class="next${next.img ? ' has-pic' : ''}"><div>
@@ -54,7 +64,53 @@ function schedule() {
       <h3>${esc(next.name)}</h3><p class="when">${span(next)}${next.place ? `<br>${esc(next.place)}` : ''}</p>${next.note ? `<p class="text">${esc(next.note)}</p>` : ''}
       <p class="acts">${more(next.url, '공지 보기')}<button type="button" class="more" data-ics="${esc(next.id)}">내 달력에 넣기</button></p>${answers(next)}</div>
       ${next.img ? pic(next.img, `${next.name} 안내 그림`, true) : ''}</div>` : '<p class="text">새 일정이 정해지면 알려 드리겠습니다.</p>';
-  return main + (rest.length ? `<ul class="later">${rest.map((s) => `<li${s.cancelled ? ' class="off"' : ''}><b>${esc(s.name)}</b><span>${s.cancelled ? '취소' : span(s) || '날짜 미정'}</span>${s.note ? `<p>${esc(s.note)}</p>` : ''}${ask.includes(s) ? answers(s) : ''}</li>`).join('')}</ul>` : '');
+  return main + (next ? packing(next) : '') + (rest.length ? `<ul class="later">${rest.map((s) => `<li${s.cancelled ? ' class="off"' : ''}><b>${esc(s.name)}</b><span>${s.cancelled ? '취소' : span(s) || '날짜 미정'}</span>${s.note ? `<p>${esc(s.note)}</p>` : ''}${ask.includes(s) ? answers(s) : ''}</li>`).join('')}</ul>` : '');
+}
+// ---------- 준비물 나누기(영앤부) ----------
+const whoList = (now) => [['', '함께'], ...pack.people.map((p) => [p.id, p.name])].map(([v, t]) => `<option value="${esc(v)}"${v === now ? ' selected' : ''}>${esc(t)}</option>`).join('');
+const packFor = (id) => pack.list.filter((x) => x.e === id);
+function packList(s) {
+  const list = packFor(s.id), done = list.filter((x) => x.done).length, off = preview ? ' disabled' : '', old = pack.list.filter((x) => x.e !== s.id).at(-1);
+  const each = [...pack.people, { id: '', name: '함께' }].map((p) => [p.name, list.filter((x) => x.who === p.id)]).filter(([, l]) => l.length).map(([n, l]) => `${esc(n)} ${l.filter((x) => x.done).length}/${l.length}`).join(', ');
+  return `<p class="text" role="status">${!list.length ? '아직 넣은 준비물이 없습니다.' : done === list.length ? `${list.length}가지를 모두 챙겼습니다.` : `${list.length}가지 가운데 ${done}가지를 챙겼습니다. ${each}`}</p>${list.length ? `<ul>${list.map((x) => `<li${x.done ? ' class="done"' : ''}><label><input type="checkbox" data-pack="${esc(x.id)}"${x.done ? ' checked' : ''}${off}><span>${esc(x.item)}</span></label><select data-who="${esc(x.id)}" aria-label="${esc(x.item)} 맡을 사람"${off}>${whoList(x.who)}</select><button type="button" data-unpack="${esc(x.id)}" aria-label="${esc(x.item)} 지우기"${off}>×</button></li>`).join('')}</ul>` : ''}
+    ${preview ? '' : `<p class="acts">${list.length < 6 ? '<button type="button" class="more" data-kit="base">기본 준비물 넣기</button>' : ''}${old && list.length < 6 ? `<button type="button" class="more" data-kit="${esc(old.e)}">지난 여행 준비물 가져오기</button>` : ''}</p>`}`;
+}
+const packing = (s) => (!YOUNG || !pack ? '' : `<section class="pack" data-event-id="${esc(s.id)}"><h3>준비물 나누기</h3><div id="pack-list">${packList(s)}</div>${preview ? '' : `<form id="pack-add"><input name="item" maxlength="40" autocomplete="off" required placeholder="예: 여권" aria-label="준비물"><select name="who" aria-label="맡을 사람">${whoList('')}</select><button class="more">추가</button></form>`}</section>`);
+// 누르면 화면을 먼저 바꾸고 차례로 저장합니다. 저장하지 못하면 마지막으로 저장된 모습으로 되돌립니다
+let packJobs = 0, packLine = Promise.resolve(), packSafe = null;
+function packDo(body, change) {
+  const paint = () => { const s = nextTrip(), box = $('#pack-list'); if (s && box) { const on = document.activeElement, key = ['pack', 'who'].find((k) => on?.dataset?.[k]), id = key && on.dataset[key]; box.innerHTML = packList(s); if (id) box.querySelector(`[data-${key}="${id}"]`)?.focus(); } };
+  packSafe ||= structuredClone(pack);
+  pack = structuredClone(pack);
+  change(pack); paint(); packJobs++;
+  packLine = packLine.then(() => sendPack(body)).then((got) => { packSafe = got; }, (e) => { toast(e.message); }).then(() => { if (!--packJobs) { pack = packSafe; packSafe = null; paint(); } });
+}
+function packAdd(items) {
+  const s = nextTrip(), had = new Set(packFor(s.id).map((x) => x.item.replace(/\s/g, ''))), add = items.filter((x) => x.item && !had.has(x.item.replace(/\s/g, ''))).slice(0, 40).map((x, i) => ({ id: `k${Date.now().toString(36)}${i.toString(36)}${Math.random().toString(36).slice(2, 7)}`, item: x.item, who: x.who || '' }));
+  if (!add.length) return toast('이미 들어 있는 준비물입니다.');
+  packDo({ event: s.id, add }, (p) => { p.list.push(...add.map((x) => ({ ...x, e: s.id, done: 0 }))); });
+}
+$('main').addEventListener('change', (e) => {
+  const { pack: id, who } = e.target.dataset;
+  if (id) { const done = e.target.checked ? 1 : 0; packDo({ set: { id, done } }, (p) => { p.list.find((x) => x.id === id).done = done; }); }
+  if (who) { const v = e.target.value; packDo({ set: { id: who, who: v } }, (p) => { p.list.find((x) => x.id === who).who = v; }); }
+});
+$('main').addEventListener('submit', (e) => {
+  if (e.target.id !== 'pack-add') return;
+  e.preventDefault();
+  const f = e.target.elements;
+  packAdd([{ item: f.item.value.normalize('NFC').trim(), who: f.who.value }]);
+  f.item.value = ''; f.item.focus();
+});
+
+// ---------- 여행 지도(영앤부) ----------
+let stamps = [];
+function map() {
+  if (!YOUNG) return '';
+  const day = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }, next = nextTrip(), list = [...data.photos.filter((p) => p.img), ...(band?.photos || []).map((p) => ({ k: p.k, src: p.u, title: p.title || '', date: p.t ? day(p.t) : '', url: bandLink()?.url || '' }))];
+  stamps = young.stampsOf(list, day(Date.now()));
+  const ahead = next ? young.findPlaces(`${next.name} ${next.place || ''}`) : [];
+  return stamps.length || ahead.length ? young.atlas(stamps, ahead, view.atlas, view.stamps, dayText) : '';
 }
 function calendarFile(s) {
   const d = (t) => `${t.getFullYear()}${String(t.getMonth() + 1).padStart(2, '0')}${String(t.getDate()).padStart(2, '0')}`, end = lastDay(s), t = (v) => String(v || '').replace(/([\\,;])/g, '\\$1').replace(/\n/g, '\\n');
@@ -73,7 +129,10 @@ const pages = () => data.pages.map((p) => post(p)).join('');
 // 회비 화면이 있으면 예전 '회비' 문서 버튼 자리에 넣습니다.
 const feePage = () => `fee.html${WHICH}${preview ? '#admin' : ''}`;
 const ledgerPage = () => (preview ? 'gagyebu.html#admin' : 'gagyebu.html');
+const BAND_SITE = /^https?:\/\/([\w-]+\.)*band\.us\//i, CAFE_SITE = /^https?:\/\/([\w-]+\.)*cafe\.(daum|naver)\.(net|com)\//i;
+const bandLink = () => data.links.find((l) => BAND_SITE.test(l.url || '')) || data.links.find((l) => /밴드/.test(l.name)), cafeLink = () => data.links.find((l) => CAFE_SITE.test(l.url || '')) || data.links.find((l) => /카페/.test(l.name));
 function linkList() {
+  if (YOUNG) return [bandLink() && { ...bandLink(), name: '밴드' }, cafeLink() && { ...cafeLink(), name: '카페' }, { name: '가계부', own: ledgerPage() }].filter(Boolean);
   if (ledger) { // 예전 '가계부' 문서 버튼이 있으면 그 자리에, 없으면 맨 앞에 넣습니다
     const at = data.links.findIndex((l) => l.name.trim() === '가계부'), rest = data.links.filter((l) => l.name.trim() !== '가계부');
     rest.splice(Math.max(0, at), 0, { name: '가계부', own: ledgerPage() });
@@ -86,9 +145,9 @@ function linkList() {
 }
 // 상단 오른쪽에 모읍니다. 두 개까지는 버튼으로 바로 보이고, 셋부터는 '바로가기'를 눌러 펼칩니다.
 function drawGo(section) {
-  const list = section.hidden ? [] : linkList(), a = (l) => `<a href="${l.own || link(l.url)}" ${l.own ? '' : out}><b>${esc(l.name)}${newTag(l.added)}</b>${l.note && list.length > 2 ? `<span>${esc(l.note)}</span>` : ''}</a>`;
+  const list = section.hidden && !YOUNG ? [] : linkList(), fold = list.length > 2 && !YOUNG, a = (l) => `<a href="${l.own || link(l.url)}" ${l.own ? '' : out}><b>${esc(l.name)}${newTag(l.added)}</b>${l.note && fold ? `<span>${esc(l.note)}</span>` : ''}</a>`;
   $('#go').hidden = !list.length;
-  $('#go').innerHTML = list.length > 2 ? `<details><summary>${esc(nameOf(section))}${list.map((l) => newTag(l.added)).find(Boolean) || ''}</summary><ul>${list.map((l) => `<li>${a(l)}</li>`).join('')}</ul></details>` : list.map(a).join('');
+  $('#go').innerHTML = fold ? `<details><summary>${esc(nameOf(section))}${list.map((l) => newTag(l.added)).find(Boolean) || ''}</summary><ul>${list.map((l) => `<li>${a(l)}</li>`).join('')}</ul></details>` : list.map(a).join('');
 }
 const closeGo = (back) => { const d = $('#go details[open]'); if (d) { d.open = false; if (back) $('summary', d).focus(); } };
 document.addEventListener('click', (e) => { if (!e.target.closest('#go summary')) closeGo(); });
@@ -97,10 +156,35 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeGo(tr
 // ---------- 사진 ----------
 let shown = []; // 지금 목록에 있는 사진. 크게 보기에서 앞뒤로 넘길 때 씁니다
 const chips = (name, list, on) => (list.length > 2 ? `<div class="chips" data-chips="${name}" role="group" aria-label="골라 보기">${list.map(([v, t]) => `<button type="button" data-value="${esc(v)}" aria-pressed="${v === on}">${esc(t)}</button>`).join('')}</div>` : '');
+// 밴드에 올린 사진. 기기에서 바로 열고, 열리지 않으면 작은 크기 → 원래 크기 → 서버 순서로 받습니다
+let bandShown = [], small = true;
+const sized = (u) => (small && !u.includes('?') ? `${u}?type=w640` : u);
+function film() {
+  if (!band?.photos?.length) return '';
+  const to = bandLink()?.url || '';
+  bandShown = band.photos.map((p) => { const d = new Date(p.t); return { k: p.k, src: p.u, title: p.title || '밴드 사진', date: p.t ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : '', url: to }; });
+  return `<section class="from-band"><div class="group"><h3>밴드에 올린 사진</h3>${more(to, '밴드에서 보기')}</div><ul class="film" tabindex="0" aria-label="밴드에 올린 사진">${bandShown.map((p, i) => `<li><button type="button" class="pic" data-film="${i}" aria-label="${esc(p.title)}, 크게 보기"><img data-band="${esc(p.k)}" src="${esc(sized(p.src))}" alt="" loading="lazy" decoding="async"></button><b>${esc(p.title)}${newTag(p.date)}</b>${p.date ? `<small>${dayText(p.date)}</small>` : ''}</li>`).join('')}</ul></section>`;
+}
+$('main').addEventListener('error', async (e) => {
+  const img = e.target, p = img.dataset?.band && bandShown.find((x) => x.k === img.dataset.band);
+  if (!p) return;
+  const step = img.dataset.step = +(img.dataset.step || 0) + 1;
+  if (step === 1 && img.src !== p.src) { small = false; img.src = p.src; return; }
+  if (step > 2) return img.closest('li').remove();
+  img.dataset.step = 2;
+  try { img.src = await bandPic(p.k); } catch { img.closest('li')?.remove(); }
+}, true);
+// 지난해들의 같은 달에 찍은 사진 한 장. 날마다 다른 사진을 고릅니다
+function memory() {
+  const now = today(), list = data.photos.filter((p) => p.img && +(p.date || '').slice(5, 7) === now.getMonth() + 1 && +p.date.slice(0, 4) < now.getFullYear());
+  if (!YOUNG || !list.length) return '';
+  const p = list[Math.floor(now / DAY) % list.length], n = now.getFullYear() - +p.date.slice(0, 4);
+  return `<section class="memory">${pic(p.img, p.title || '', true)}<div><h3>${n}년 전 이맘때</h3><p><b>${esc(p.title || '')}</b>${[dayText(p.date), p.place].filter(Boolean).map((t) => `<br>${esc(t)}`).join('')}</p>${more(p.url, '그날의 글 보기')}</div></section>`;
+}
 function photos() {
-  if (!data.photos.length) return '';
+  if (!data.photos.length) return film();
   const kinds = [...new Set(data.photos.map((p) => p.kind).filter(Boolean))], tools = chips('filter', [['', '전체'], ...kinds.map((k) => [`k:${k}`, k]), ...data.albums.map((a) => [`a:${a.id}`, a.name])], view.filter);
-  return `<div class="tools">${tools}${data.photos.length > 8 ? `<input type="search" id="word" placeholder="제목, 장소, 연도" aria-label="사진 검색" value="${esc(view.word)}">` : ''}</div><div id="photo-list">${photoList()}</div>`;
+  return `${memory()}${film()}<div class="tools">${tools}${data.photos.length > 8 ? `<input type="search" id="word" placeholder="제목, 장소, 연도" aria-label="사진 검색" value="${esc(view.word)}">` : ''}</div><div id="photo-list">${photoList()}</div>`;
 }
 function photoList() {
   const word = view.word.replace(/\s/g, '').toLowerCase(), [type, value] = [view.filter[0], view.filter.slice(2)];
@@ -114,7 +198,7 @@ function photoList() {
   let room = view.all ? Infinity : FIRST_PHOTOS, html = '';
   for (const g of groups.values()) {
     if (room <= 0) break;
-    html += `<div class="group"><h3>${g.a ? esc(g.a.name) : g.y || '그 밖의 사진'}${g.a?.period ? `<small>${esc(g.a.period)}</small>` : ''}</h3>${more(g.a?.url, '앨범 전체 보기')}</div><ul class="grid">${g.list.slice(0, room).map(card).join('')}</ul>`;
+    html += `<section class="page${g.a ? ' trip' : ''}"><div class="group"><h3>${g.a ? esc(g.a.name) : g.y || '그 밖의 사진'}${g.a?.period ? `<small>${esc(g.a.period)}</small>` : ''}</h3>${more(g.a?.url, '앨범 전체 보기')}</div><ul class="grid">${g.list.slice(0, room).map(card).join('')}</ul></section>`;
     room -= g.list.length;
   }
   return html + (!view.all && shown.length > FIRST_PHOTOS ? `<button type="button" class="wide" id="all-photos">사진 ${shown.length - FIRST_PHOTOS}장 더 보기</button>` : '');
@@ -124,7 +208,7 @@ function card(p) {
   const open = p.url ? `<a class="pic" href="${link(p.url)}" ${out} aria-label="${label}, 게시물 열기">${pic(p.img)}</a><button type="button" class="zoom" data-zoom="${n}" aria-label="${label}, 크게 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></button>` : `<button type="button" class="pic" data-zoom="${n}" aria-label="${label}, 크게 보기">${pic(p.img)}</button>`;
   return `<li${p.big ? ' class="big"' : p.wide ? ' class="broad"' : ''}><div class="box">${p.big || p.wide ? open.replace('data-photo', 'data-full data-photo') : open}</div><b>${label}${newTag(p.added)}</b>${info ? `<small>${esc(info)}</small>` : ''}${p.url2 ? `<a class="second" href="${link(p.url2)}" ${out}>${esc(p.title2 || '관련 게시물')}</a>` : ''}</li>`;
 }
-function zoom(at) {
+function zoom(at, shown) {
   const img = el('img', { alt: '' }), title = el('b'), info = el('span'), go = el('a', { target: '_blank', rel: 'noopener noreferrer' }, '게시물 보기');
   let turn = 0;
   const show = async (n) => {
@@ -136,6 +220,12 @@ function zoom(at) {
     go.href = p.url || '#';
     img.alt = p.title || '사진';
     img.removeAttribute('src');
+    if (p.src) { // 밴드 사진
+      img.onerror = async () => { img.onerror = null; try { const u = await bandPic(p.k); if (my === turn) img.src = u; } catch { if (my === turn) toast('사진을 받지 못했습니다.'); } };
+      img.src = p.src;
+      return;
+    }
+    img.onerror = null;
     for (const kind of ['smalls', 'photos']) try { const u = await photoUrl(kind, p.img); if (my === turn) img.src = u; } catch { /* 받지 못한 크기는 건너뜁니다 */ }
     if (my === turn && shown.length > 1) photoUrl('smalls', shown[(at + 1) % shown.length].img).catch(() => {});
   };
@@ -163,35 +253,52 @@ function records() {
 }
 
 // ---------- 그리기 ----------
-const make = { schedule, notices, photos, records, pages };
-const nameOf = (s) => s.title || SECTIONS[s.id];
+const make = { schedule, notices, photos, records, pages, map };
+const nameOf = (s) => s.title || (YOUNG && { photos: '여행 앨범', schedule: '다음 여행', map: '다녀온 곳' }[s.id] || SECTIONS[s.id]);
 function draw(next) {
-  if (next) ({ data, me, rsvp, preview, fee, ledger, people } = next);
+  if (next) { ({ data, me, rsvp, preview, fee, ledger, people } = next); if (next.band || !band) band = next.band; if (!packJobs) pack = next.pack; }
   const group = document.documentElement.dataset.group;
   fee ||= FEE_GROUPS.includes(group);
   ledger ||= Boolean(GROUPS.find((g) => g.id === group)?.ledger); // 연결하기 전에도 가계부 버튼이 나옵니다
-  const parts = data.sections.filter((s) => !s.hidden && s.id !== 'links').map((s) => [s, make[s.id]()]).filter(([, html]) => html);
+  const at = data.sections.findIndex((s) => s.id === 'photos'), shownSections = YOUNG ? [...data.sections.slice(0, at), { id: 'map', hidden: data.sections[at].hidden }, ...data.sections.slice(at)] : data.sections; // 지도는 여행 앨범 바로 위에 둡니다
+  const parts = shownSections.filter((s) => !s.hidden && s.id !== 'links').map((s) => [s, make[s.id]()]).filter(([, html]) => html);
   dress(data.cover);
   if (data.cover.title) document.title = data.cover.title;
-  $('#menu').innerHTML = parts.map(([s]) => `<a href="#${s.id}">${esc(nameOf(s))}</a>`).join('');
+  // 영앤부 상단에는 밴드, 카페, 가계부만 둡니다. 다른 바로가기는 맨 아래에 모읍니다
+  $('#menu').hidden = YOUNG;
+  $('#menu').innerHTML = YOUNG ? '' : parts.map(([s]) => `<a href="#${s.id}">${esc(nameOf(s))}</a>`).join('');
   drawGo(data.sections.find((s) => s.id === 'links') || { id: 'links' });
   $('main').innerHTML = cover() + parts.map(([s, html]) => `<section class="part ${s.id}" id="${s.id}"><div class="wrap"><h2>${esc(nameOf(s))}</h2><div class="body">${html}</div></div></section>`).join('');
   for (const box of ['.brand', '#foot', '.cover h1']) $(box).replaceChildren(...named(data.cover.title || document.title));
   document.querySelectorAll('.cover [data-pos]').forEach((img) => { img.style.objectPosition = posCss(img.dataset.pos); });
+  if (YOUNG) {
+    const rest = data.links.filter((l) => l !== bandLink() && l !== cafeLink() && l.name.trim() !== '가계부');
+    $('#papers')?.remove();
+    if (rest.length && !data.sections.find((s) => s.id === 'links')?.hidden) $('main').insertAdjacentHTML('beforeend', `<section class="papers" id="papers"><div class="wrap"><h2>함께 쓰는 문서</h2><ul>${rest.map((l) => `<li><a href="${link(l.url)}" ${out}>${esc(l.name)}</a></li>`).join('')}</ul></div></section>`);
+  }
   watchPhotos();
+  if (band && !preview && !asked) { asked = true; bandNew().then((got) => { if (got) { band = got; if ($('#photos .body')) { redraw('photos'); if ($('#map .body')) redraw('map'); } else draw(); } }); }
 }
+let asked = false; // 밴드의 새 사진은 들어올 때 한 번만 확인합니다
 const redraw = (id) => { $(`#${id} .body`).innerHTML = make[id](); watchPhotos(); };
 const redrawPhotos = () => { $('#photo-list').innerHTML = photoList(); watchPhotos(); };
 
+$('main').addEventListener('keydown', (e) => { const g = e.target.closest?.('g[data-stamp]'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); zoom(0, stamps[+g.dataset.stamp].items); } });
 $('main').addEventListener('click', async (e) => {
-  const b = e.target.closest('button');
+  const b = e.target.closest('button,g[data-stamp]');
   if (!b) return;
-  if (b.dataset.zoom) return zoom(+b.dataset.zoom);
+  if (b.dataset.stamp) return zoom(0, stamps[+b.dataset.stamp].items);
+  if (b.id === 'all-stamps') { view.stamps = true; return redraw('map'); }
+  if (b.dataset.unpack) { const id = b.dataset.unpack, x = pack.list.find((y) => y.id === id); packDo({ del: id }, (p) => { p.list = p.list.filter((y) => y.id !== id); }); return toast(`${x.item} 지웠습니다.`, '되돌리기', () => packAdd([x])); }
+  if (b.dataset.kit) { const s = nextTrip(), to = young.findPlaces(`${s.name} ${s.place || ''}`), old = b.dataset.kit; return packAdd(old === 'base' ? young.kit(to.some((p) => p.land !== '한국')).map((item) => ({ item })) : packFor(old)); }
+  if (b.dataset.zoom) return zoom(+b.dataset.zoom, shown);
+  if (b.dataset.film) return zoom(+b.dataset.film, bandShown);
   if (b.dataset.ics) return calendarFile(data.schedule.find((s) => s.id === b.dataset.ics));
   if (b.id === 'all-photos') { view.all = true; return redrawPhotos(); }
   if (b.id === 'all-years') { view.years = true; return redraw('records'); }
   const chip = b.closest('[data-chips]');
   if (chip) {
+    if (chip.dataset.chips === 'atlas') { view.atlas = b.dataset.value; redraw('map'); return $('#map [aria-pressed=true]')?.focus(); }
     if (chip.dataset.chips === 'kind') { view.kind = b.dataset.value; redraw('records'); return $(`#records [aria-pressed=true]`)?.focus(); }
     view.filter = b.dataset.value;
     chip.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));

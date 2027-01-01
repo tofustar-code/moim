@@ -1,13 +1,13 @@
 // 가계부 화면. 관리자가 가계부에서 고른 것만 서버가 보내므로, 받은 것만 그립니다. 고칠 수는 없습니다.
-import { $, el, toast } from './common.js?v=23';
-import { enterLedger } from './member.js?v=23';
+import { $, el, toast } from './common.js?v=24';
+import { enterLedger } from './member.js?v=24';
 
 const KIND = { in: '수입', out: '지출', save: '저축·투자' }, KEYS = ['in', 'out', 'save'], DEBT = { borrow: '빌린 돈', lend: '빌려준 돈', keep: '맡겨둔 돈' };
 const PLACE = { 예금: 0, 적금: 0, 청약: 0, 주식: 1, ISA: 1, 연금저축: 1, IRP: 1, 퇴직연금: 1 }, PART = ['예금', '투자', '기타'];
 const n = (v) => Math.round(v).toLocaleString('ko-KR'), w = (v) => `${n(v)}원`, add = (l) => l.reduce((a, b) => a + b, 0), day = (s) => { const [y, m, d] = s.split('-').map(Number); return `${y}. ${m}. ${d}.`; };
 const part = (id, title, ...body) => ({ id, title, node: el('section', { class: 'part', id }, el('div', { class: 'wrap' }, el('h2', {}, title), body)) });
 const cell = (v) => el('td', {}, v ? n(v) : '-');
-let data, read, who = '', all = false, busy = false;
+let data, read, who = '', all = false, busy = false, moved = false;
 
 function flow() {
   if (!data.sum && !data.months) return null;
@@ -45,7 +45,7 @@ function debts() {
 }
 async function go(year, select) {
   if (busy) return;
-  busy = true; select.disabled = true;
+  busy = moved = true; select.disabled = true;
   try { data = await read(year); all = false; } catch (e) { toast(e.message); }
   busy = false;
   paint();
@@ -57,4 +57,5 @@ function paint() {
   $('main').replaceChildren(el('section', { class: 'cover fee-top' }, el('div', { class: 'wrap' }, el('div', {}, el('h1', {}, '가계부'), main != null && [el('p', {}, data.total != null ? '우리 집 자산' : '남은 현금'), el('p', { class: 'money' }, w(main))], data.total != null && data.cash != null && el('p', {}, `남은 현금 ${w(data.cash)}`)),
     years ? el('div', { class: 'pick' }, el('label', {}, el('span', {}, '보는 해'), years)) : '')), ...(parts.length ? parts.map((p) => p.node) : main != null ? [] : [part('none', '보여 드릴 내용이 없습니다', el('p', {}, '관리자가 보일 항목을 고르면 여기에 나옵니다.')).node]));
 }
-enterLedger((first, reader) => { data = first; read = reader; paint(); });
+enterLedger((first, reader) => { if (moved) return; // 그사이 다른 해를 골랐으면 보던 것을 바꾸지 않습니다
+  data = first; read = reader; paint(); });

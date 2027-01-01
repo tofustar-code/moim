@@ -1,10 +1,10 @@
 // 모임 연감: 한 해의 일정, 사진, 회비 결산을 책처럼 엮어 PDF로 저장합니다. 서버에는 아무것도 저장하지 않습니다.
-import { el, toast } from './common.js?v=23';
-import { api, pictures, working } from './admin.js?v=23';
-import { load } from './editor.js?v=23';
-import { dayText, posCss } from './model.js?v=23';
-import { byKind, clean, ledger } from './fee-model.js?v=23';
-import { pool } from './upload.js?v=23';
+import { el, toast } from './common.js?v=24';
+import { api, pictures, working } from './admin.js?v=24';
+import { load } from './editor.js?v=24';
+import { dayText, posCss } from './model.js?v=24';
+import { byKind, clean, ledger } from './fee-model.js?v=24';
+import { pool } from './upload.js?v=24';
 
 const MAIN = { gosamo: '#234b43', sarang: '#8c3a2e', eagle: '#3a4a5e', romantic: '#9a4a32', young: '#26292e', korean: '#5b3a66', flower: '#ad2f5b' }; // page.css의 모임 색과 같습니다
 const yearOf = (s) => +String(s || '').slice(0, 4) || 0, monthOf = (s) => +String(s || '').slice(5, 7) || 0, won = (n) => `${Math.round(n).toLocaleString('ko-KR')}원`;

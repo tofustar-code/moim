@@ -1,6 +1,6 @@
 // 관리자 화면의 가계부 탭: 내 가계부와 연결하고, 회원에게 보이는 화면을 확인합니다. 보일 항목은 가계부에서 고릅니다.
-import { el, toast } from './common.js?v=23';
-import { api, route, working } from './admin.js?v=23';
+import { el, toast } from './common.js?v=24';
+import { api, route, working } from './admin.js?v=24';
 
 const HOME = 'https://tofustar-code.github.io/gagyebu/#more';
 export async function ledgerTab(g, info, ready, setState) {

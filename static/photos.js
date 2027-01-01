@@ -48,6 +48,16 @@ export function photoLoader(api, openBox = async () => null) {
   return {
     url,
     watch(root = document) { root.querySelectorAll('img[data-photo]:not([src])').forEach((img) => seen.observe(img)); },
+    // 아직 보지 않은 작은 사진도 한가할 때 기기에 받아 둡니다. 자동 접속 기기에서만 합니다.
+    async warm(ids) {
+      const box = await openBox();
+      if (!box) return;
+      const have = new Set((await box.keys()).map((r) => r.url)), todo = ids.filter((id) => !have.has(boxKey('smalls', id)));
+      for (let i = 0; i < todo.length; i += 12) {
+        const { photos } = await api('smalls', { ids: todo.slice(i, i + 12) });
+        for (const [id, data] of Object.entries(photos)) await box.put(boxKey('smalls', id), new Response(toBlob(data)));
+      }
+    },
     async dropOld(ids) { // 내린 사진은 기기에서도 지웁니다
       const box = await openBox(), keep = new Set(ids.flatMap((id) => [boxKey('photos', id), boxKey('smalls', id)]));
       for (const r of (await box?.keys()) || []) if (!keep.has(r.url)) box.delete(r);
