@@ -1,9 +1,9 @@
 // 회원 화면. 모든 모임이 이 파일 하나를 함께 쓰고, 내용은 관리자 화면에서 고칩니다.
-import { $, dialog, dress, el, esc, link, toast } from './common.js?v=26';
-import { named } from './named.js?v=26';
-import { GROUPS } from './groups.js?v=26';
-import { WHICH, known, bandNew, bandPic, enter, photoUrl, sendPack, sendRsvp, watchPhotos } from './member.js?v=26';
-import { FEE_GROUPS, asDate, asking, dayText, isFull, isPast, lastDay, late, newest, nudge, silent, today, posCss, sortLinks, menuOf, partName, visible, bandLink as bandOf, cafeLink as cafeOf, addressLink } from './model.js?v=26';
+import { $, dialog, dress, el, esc, link, toast } from './common.js?v=27';
+import { named } from './named.js?v=27';
+import { GROUPS } from './groups.js?v=27';
+import { WHICH, known, bandNew, bandPic, enter, photoUrl, sendPack, sendRsvp, watchPhotos } from './member.js?v=27';
+import { FEE_GROUPS, asDate, asking, dayText, isFull, isPast, lastDay, late, newest, nudge, silent, today, posCss, sortLinks, menuOf, partName, visible, bandLink as bandOf, cafeLink as cafeOf, addressLink } from './model.js?v=27';
 
 const out = 'target="_blank" rel="noopener noreferrer"', DAY = 864e5, FIRST_PHOTOS = 12, FIRST_YEARS = 4;
 const pic = (id, alt = '', full = false, pos = '') => `<img ${pos ? `data-pos="${esc(pos)}"` : ''} data-photo="${esc(id)}" ${full ? `data-full="${full}"` : ''} alt="${esc(alt)}" decoding="async">`;
@@ -14,7 +14,7 @@ const GROUP = document.documentElement.dataset.group, YOUNG = GROUP === 'young';
 const MENU = GROUPS.find((g) => g.id === GROUP)?.menu; // 처음 상단 메뉴. 관리자 화면에서 바꾼 것이 있으면 그것을 씁니다(model.js의 menuOf)
 // 다녀온 곳 지도. 로그인 화면은 지도를 기다리지 않습니다. 다시 들어온 기기에서는 보관한 파일이라 바로 읽힙니다
 let atlas = null, loading = null;
-const needAtlas = () => (loading ||= import('./atlas.js?v=26').then((m) => { atlas = m; if ($('#map .body')) redraw('map'); }, () => { loading = null; }));
+const needAtlas = () => (loading ||= import('./atlas.js?v=27').then((m) => { atlas = m; if ($('#map .body')) redraw('map'); }, () => { loading = null; }));
 let data, me, rsvp, preview, fee, ledger, people, band, pack, stamps = []; // pack: 여행 준비물(영앤부), people: 총무에게만 오는 회원 명단, band: 밴드에서 온 사진
 const view = { filter: '', word: '', all: false, kind: '', years: false, atlas: '', stamps: false }; // 골라 보기 상태
 
@@ -196,10 +196,11 @@ const chips = (name, list, on) => (list.length > 2 ? `<div class="chips" data-ch
 // 밴드에 올린 사진. 기기에서 바로 열고, 열리지 않으면 작은 크기 → 원래 크기 → 서버 순서로 받습니다
 let bandShown = [], small = true;
 const sized = (u) => (small && !u.includes('?') ? `${u}?type=w640` : u);
+const bandList = () => { const to = bandLink()?.url || ''; return bandPics().map((p) => { const d = new Date(p.t); return { k: p.k, src: p.u, title: p.title || '밴드 사진', date: p.t ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : '', url: to }; }); };
 function film() {
   if (!bandPics().length) return '';
   const to = bandLink()?.url || '';
-  bandShown = bandPics().map((p) => { const d = new Date(p.t); return { k: p.k, src: p.u, title: p.title || '밴드 사진', date: p.t ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : '', url: to }; });
+  bandShown = bandList();
   return `<section class="from-band"><div class="group"><h3>밴드에 올린 사진</h3>${more(to, '밴드에서 보기')}</div><ul class="film" tabindex="0" aria-label="밴드에 올린 사진">${bandShown.map((p, i) => `<li><button type="button" class="pic" data-film="${i}" aria-label="${esc(p.title)}, 크게 보기"><img data-band="${esc(p.k)}" src="${esc(sized(p.src))}" alt="" loading="lazy" decoding="async"></button><b>${esc(p.title)}${newTag(p.date)}</b>${p.date ? `<small>${dayText(p.date)}</small>` : ''}</li>`).join('')}</ul></section>`;
 }
 $('main').addEventListener('error', async (e) => {
@@ -211,6 +212,28 @@ $('main').addEventListener('error', async (e) => {
   img.dataset.step = 2;
   try { img.src = await bandPic(p.k); } catch { img.closest('li')?.remove(); }
 }, true);
+// ---------- 모임 앨범 ----------
+// 관리자가 만든 앨범을 표지로 보입니다. 만든 앨범이 없으면 사진을 연도별로, 사진도 없으면 밴드 사진을 묶습니다
+let books = [];
+function albums() {
+  const all = [...data.photos].sort(newest);
+  books = data.albums.map((a) => ({ name: a.name, period: a.period, url: a.url, pics: all.filter((p) => p.album === a.id) }));
+  if (data.autoAlbums) {
+    books = [...new Set(all.map((p) => (p.date || '').slice(0, 4)))].map((y) => ({ name: y ? `${y}년` : '그 밖의 사진', pics: all.filter((p) => (p.date || '').slice(0, 4) === y) }));
+    if (!books.length && bandPics().length) { bandShown = bandList(); books = [{ name: '밴드에 올린 사진', url: bandLink()?.url, pics: bandShown }]; }
+  }
+  if (!books.length) return data.autoAlbums ? '<p class="text">아직 올린 앨범이 없습니다. 사진을 올리면 여기에 앨범으로 모입니다.</p>' : '';
+  return `<ul class="grid books">${books.map((b, i) => {
+    const top = b.pics.find((p) => p.big || p.wide) || b.pics[0], face = top ? (top.src ? `<img data-band="${esc(top.k)}" src="${esc(sized(top.src))}" alt="" loading="lazy" decoding="async">` : pic(top.img)) : `<span>${b.url ? '앨범 열기' : '사진을 기다리는 중'}</span>`, label = esc(b.name);
+    return `<li>${top ? `<button type="button" class="pic" data-book="${i}" aria-label="${label} 앨범 열기">${face}</button>` : b.url ? `<a class="pic none" href="${link(b.url)}" ${out} aria-label="${label} 앨범 열기">${face}</a>` : `<div class="pic none">${face}</div>`}<b>${label}</b><small>${[b.period && esc(b.period), b.pics.length && `사진 ${b.pics.length}장`].filter(Boolean).join(', ')}</small></li>`;
+  }).join('')}</ul>`;
+}
+function openBook(b) {
+  const d = dialog(b.name, b.period && el('p', {}, b.period), el('ul', { class: 'grid' }, b.pics.map((p, i) => el('li', {}, el('button', { type: 'button', class: 'pic', 'aria-label': `${p.title || '사진'}, 크게 보기`, onclick: () => zoom(i, b.pics) }, p.src ? el('img', { src: sized(p.src), alt: '', loading: 'lazy' }) : el('img', { 'data-photo': p.img, alt: '' })), el('b', {}, p.title || ''), el('small', {}, [dayText(p.date), p.place].filter(Boolean).join(', '))))),
+    el('div', { class: 'm-actions' }, b.url && el('a', { class: 'more', href: link(b.url), target: '_blank', rel: 'noopener noreferrer' }, '앨범 전체 보기'), el('button', { type: 'button', class: 'm-main', onclick: () => d.close() }, '닫기')));
+  d.classList.add('book-open');
+  watchPhotos(d);
+}
 // 지난해들의 같은 달에 찍은 사진 한 장. 날마다 다른 사진을 고릅니다
 function memory() {
   const now = today(), list = data.photos.filter((p) => p.img && +(p.date || '').slice(5, 7) === now.getMonth() + 1 && +p.date.slice(0, 4) < now.getFullYear());
@@ -300,7 +323,7 @@ function records() {
 }
 
 // ---------- 그리기 ----------
-const make = { schedule, notices, photos, records, pages, map };
+const make = { schedule, notices, albums, photos, records, pages, map };
 const nameOf = (s) => partName(GROUP, data, s.id);
 function draw(next) {
   if (next) { ({ data, me, rsvp, preview, fee, ledger, people } = next); if (next.band || !band) band = next.band; if (!packJobs) pack = next.pack; data = visible(data); }
@@ -326,7 +349,7 @@ function draw(next) {
     $('main').insertAdjacentHTML('beforeend', `<section class="papers" id="papers"><div class="wrap"><h2>${esc(nameOf(links))}</h2><ul>${rest.map((l) => `<li><a href="${link(l.url)}" ${out}>${esc(l.name)}</a></li>`).join('')}</ul></div></section>`);
   }
   watchPhotos();
-  if (band && !preview && !asked) { asked = true; bandNew().then((got) => { if (got) { band = got; if ($('#photos .body')) { redraw('photos'); if ($('#map .body')) redraw('map'); } else draw(); } }); }
+  if (band && !preview && !asked) { asked = true; bandNew().then((got) => { if (got) { band = got; if ($('#photos .body') || $('#albums .body')) { for (const id of ['albums', 'photos', 'map']) if ($(`#${id} .body`)) redraw(id); } else draw(); } }); }
 }
 let asked = false; // 밴드의 새 사진은 들어올 때 한 번만 확인합니다
 const redraw = (id) => { $(`#${id} .body`).innerHTML = make[id](); watchPhotos(); };
@@ -341,6 +364,7 @@ $('main').addEventListener('click', async (e) => {
   if (b.dataset.unpack) { const id = b.dataset.unpack, x = pack.list.find((y) => y.id === id); packDo({ del: id }, (p) => { p.list = p.list.filter((y) => y.id !== id); }); return toast(`${x.item} 지웠습니다.`, '되돌리기', () => packAdd([x])); }
   if (b.dataset.kit) { const s = nextTrip(), to = atlas.findPlaces(`${s.name} ${s.place || ''}`), old = b.dataset.kit; return packAdd(old === 'base' ? atlas.kit(to.some((p) => p.land !== '한국')).map((item) => ({ item })) : packFor(old)); }
   if (b.dataset.zoom) return zoom(+b.dataset.zoom, shown);
+  if (b.dataset.book) return openBook(books[+b.dataset.book]);
   if (b.dataset.film) return zoom(+b.dataset.film, bandShown);
   if (b.dataset.ics) return calendarFile(data.schedule.find((s) => s.id === b.dataset.ics));
   if (b.id === 'all-photos') { view.all = true; return redrawPhotos(); }

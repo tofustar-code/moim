@@ -168,7 +168,7 @@ main{flex:1 0 auto}footer{background:var(--main);color:#fff}footer .wrap{display
 [data-group=flower] .locked{background:var(--art),#fde6ec}
 [data-group=flower] .cover{background:var(--art),#fde6ec;color:var(--ink)}
 [data-group=flower] .cover.plain:not(.fee-top) .wrap{padding-block:56px 72px;text-align:center}[data-group=flower] .cover.plain:not(.fee-top) h1{margin-inline:auto}
-[data-group=flower] :is(.cover:not(.fee-top) h1,.m-gate h1) .logo{display:block;width:min(720px,100%);aspect-ratio:916/306;overflow:hidden;background:url(../flower/logo.webp?v=26) 50% 50%/contain no-repeat;text-indent:200%;white-space:nowrap}
+[data-group=flower] :is(.cover:not(.fee-top) h1,.m-gate h1) .logo{display:block;width:min(720px,100%);aspect-ratio:916/306;overflow:hidden;background:url(../flower/logo.webp?v=27) 50% 50%/contain no-repeat;text-indent:200%;white-space:nowrap}
 [data-group=flower] .cover:not(.fee-top) h1{width:min(720px,100%)}
 [data-group=flower] .m-gate h1+p{margin-top:12px;text-align:center}
 [data-group=flower] .since{border-color:var(--main);background:#fff}
@@ -177,7 +177,7 @@ main{flex:1 0 auto}footer{background:var(--main);color:#fff}footer .wrap{display
 @media(forced-colors:active){[data-group=flower] .logo{text-indent:0!important;background:none!important;aspect-ratio:auto!important}}
 
 /* 낭만1번지: 노을 지는 바닷가 마을. 그림은 romantic/scene.svg */
-[data-group=romantic]{--main:#9a4a32;--ink:#3b2219;--soft:#6f554a;--line:#ecdccd;--tint:#fdf6ee;--art:url(../romantic/scene.svg?v=26) 50% 100%/cover no-repeat}
+[data-group=romantic]{--main:#9a4a32;--ink:#3b2219;--soft:#6f554a;--line:#ecdccd;--tint:#fdf6ee;--art:url(../romantic/scene.svg?v=27) 50% 100%/cover no-repeat}
 [data-group=romantic] .locked{background:var(--art),#f8dcc0}
 [data-group=romantic] .cover{background:#f8dfc6;color:var(--ink)}
 [data-group=romantic] .cover:not(.fee-top){background:var(--art),#f8dcc0}
@@ -209,3 +209,6 @@ main{flex:1 0 auto}footer{background:var(--main);color:#fff}footer .wrap{display
 @media(max-width:640px){.notes li{grid-template-columns:minmax(0,1fr)}.map-wait{min-height:420px}html{scroll-padding-top:104px}nav .room{min-height:38px}nav{padding-bottom:4px;justify-content:flex-start}}
 @media(max-width:360px){nav{gap:12px}nav a{font-size:15px}nav .room{padding-inline:12px}}
 [data-group=young] .brand{flex:none}[data-group=young] #go{flex:0 1 auto;overflow-x:auto;scrollbar-width:none}[data-group=young] #go>a{flex:none}[data-group=young] header .room{padding-inline:16px}
+/* 모임 앨범: 표지를 누르면 그 앨범의 사진이 열립니다 */
+.books .none{display:grid;place-items:center;color:var(--soft);font-weight:600;text-decoration:none}.books b{font-size:19px}
+.book-open{width:min(920px,100vw - 24px)}.book-open .grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:22px 14px;margin-top:12px}.book-open button.pic{min-height:0;padding:0;border:8px solid #fff;border-bottom-width:20px;border-radius:0}.book-open .m-actions{position:sticky;bottom:-28px;align-items:center;margin:20px -28px -28px;padding:14px 28px;border-top:1px solid var(--line);background:#fff}

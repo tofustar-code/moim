@@ -1,9 +1,9 @@
 // 게시물 편집: 영역마다 추가, 수정, 삭제, 순서 바꾸기. 저장하면 회원 화면에 바로 나옵니다.
-import { $, dialog, el, toast } from './common.js?v=26';
-import { ARTS, COLORS } from './groups.js?v=26';
-import { asDate, asking, dayKey, dayText, early, isFull, late, menuOf, nudge, over, partName, silent, addressLink, bandLink, cafeLink, newId, newest, normalize, posCss, posOf, toDay, today, visible } from './model.js?v=26';
-import { api, pictures, route, savedAt, setState, working } from './admin.js?v=26';
-import { uploadPhotos } from './upload.js?v=26';
+import { $, dialog, el, toast } from './common.js?v=27';
+import { ARTS, COLORS } from './groups.js?v=27';
+import { asDate, asking, dayKey, dayText, early, isFull, late, menuOf, nudge, over, partName, silent, addressLink, bandLink, cafeLink, newId, newest, normalize, posCss, posOf, toDay, today, visible } from './model.js?v=27';
+import { api, pictures, route, savedAt, setState, working } from './admin.js?v=27';
+import { uploadPhotos } from './upload.js?v=27';
 
 const POS = { img: 'pos', img2: 'pos2', img3: 'pos3' }; // 표지 사진과 보일 부분
 // 입력 칸: [이름, 제목, 종류, 설명]
@@ -103,7 +103,7 @@ function listPanel(kind) {
   const search = all.length > 10 && el('input', { type: 'search', placeholder: `${k.name} 검색`, 'aria-label': `${k.name} 검색`, value: word, oninput: (e) => { word = e.target.value; room = PAGE; clearTimeout(search.timer); search.timer = setTimeout(() => { refresh(); const s = $('input[type=search]', box); s?.focus(); s?.setSelectionRange(word.length, word.length); }, 200); } });
   const { bar, count } = many_ ? pickBar(list) : {};
   return [(kind === 'albums' || kind === 'photos') && albumPanel(), el('div', { class: 'head' }, el('h2', {}, k.name), search, kind === 'photos' && all.length > 1 && el('button', { type: 'button', 'aria-pressed': String(Boolean(picked)), onclick: () => { picked = picked ? null : new Set(); refresh(); } }, picked ? '고르기 끝내기' : '여러 장 고르기'), kind === 'photos' && el('button', { type: 'button', onclick: many }, '여러 장 올리기'), el('button', { type: 'button', class: 'main', onclick: () => edit(kind) }, `${k.one} 추가`)), kind === 'links' && noAddress(), bar,
-    items.length ? el('ul', { class: 'items' }, items) : el('p', { class: 'hint' }, key ? '찾는 내용이 없습니다.' : `아직 ${k.name} 내용이 없습니다. 비어 있는 영역은 회원 화면에 나오지 않습니다.`),
+    items.length ? el('ul', { class: 'items' }, items) : el('p', { class: 'hint' }, key ? '찾는 내용이 없습니다.' : k.name === '앨범' ? '아직 만든 앨범이 없습니다. 만들 때까지 사진을 연도별 앨범으로 묶어 보여 줍니다.' : `아직 ${k.name} 내용이 없습니다. 비어 있는 영역은 회원 화면에 나오지 않습니다.`),
     list.length > room && el('button', { type: 'button', class: 'wide', onclick: () => { room += PAGE; refresh(); } }, `${list.length - room}개 더 보기`)].filter(Boolean);
 }
 // 상단 메뉴에 나오기로 했는데 주소가 없는 것
@@ -116,12 +116,13 @@ const fix = (err) => { refresh(); problem(err); };
 // ---------- 앨범 ----------
 // 회원 화면의 앨범(사진 영역)을 통째로 보이거나 숨기고, 무엇을 얼마나 보일지 정합니다.
 function albumPanel() {
-  const part = d.sections.find((s) => s.id === 'photos'), off = Boolean(part.hidden), name = partName(g.id, d, 'photos');
+  const shut = (id) => Boolean(d.sections.find((s) => s.id === id).hidden), off = shut('photos'), name = (id) => partName(g.id, d, id), flip = (id) => (n, on) => { const s = n.sections.find((x) => x.id === id); if (on) delete s.hidden; else s.hidden = true; };
   const put = (fn, message) => { lock(); save(change(fn), message).catch(fix); };
   const check = (label, hint, on, fn, still) => el('label', { class: 'm-check' }, el('input', { type: 'checkbox', checked: on, disabled: still, onchange: (e) => put((n) => fn(n, e.target.checked), '저장했습니다. 회원 화면에 바로 나옵니다.') }), el('span', {}, label, el('small', {}, hint)));
   const first = el('select', { disabled: off, onchange: (e) => put((n) => { n.opt.first = +e.target.value; }, '저장했습니다.') }, [[6, '6장'], [12, '12장'], [24, '24장'], [48, '48장'], [0, '모두']].map(([v, t]) => el('option', { value: v, selected: v === (d.opt.first ?? 12) }, t)));
   return el('section', { class: 'switches' }, el('h3', {}, '메인 화면의 앨범'),
-    check('메인 화면에 앨범 보이기', off ? '지금은 숨겨 두었습니다. 사진은 지워지지 않고 그대로 있습니다.' : `회원 화면에 '${name}' 영역으로 나옵니다. 끄면 영역과 상단 메뉴에서 함께 사라집니다.`, !off, (n, on) => { const s = n.sections.find((x) => x.id === 'photos'); if (on) delete s.hidden; else s.hidden = true; }),
+    check('메인 화면에 앨범 보이기', `앨범 표지가 '${name('albums')}' 영역에 나옵니다. ${d.albums.length ? '' : '아직 만든 앨범이 없어 사진을 연도별 앨범으로 묶어 보여 줍니다. 아래에서 앨범을 추가하면 만든 앨범만 나옵니다. '}이름과 자리는 영역 이름과 순서에서 바꿉니다.`, !shut('albums'), flip('albums')),
+    check('메인 화면에 사진 목록 보이기', `사진을 한 장씩 펼친 '${name('photos')}' 영역입니다. 앨범만 보이려면 끄세요.`, !off, flip('photos')),
     check('밴드에서 가져온 사진도 보이기', '모임 관리 첫 화면의 밴드 사진에서 연결한 모임만 나옵니다. 끄면 다녀온 곳 지도에서도 빠집니다.', d.opt.band !== false, (n, on) => { n.opt.band = on; }),
     check('이맘때 사진 보이기', '지난해들의 같은 달에 찍은 사진을 날마다 한 장씩 보여 줍니다.', d.opt.memory ?? g.id === 'young', (n, on) => { n.opt.memory = on; }, off),
     el('label', { class: 'pick-first' }, el('span', {}, '처음에 보일 사진 수'), first),
@@ -193,10 +194,10 @@ function layout() {
   const row = (s, i) => {
     const set = (fn) => { lock(); save(change((n) => fn(n.sections, i)), '저장했습니다.').catch(fix); };
     const first = partName(g.id, { ...d, sections: [] }, s.id), name = el('input', { value: s.title || first, maxlength: 20, 'aria-label': `${first} 이름`, onchange: () => set((l) => { l[i].title = name.value.trim() === first ? '' : name.value.trim(); }) });
-    const note = { photos: '앨범(사진) 영역', map: '지도', links: menuOf(g.id, d) ? '상단 메뉴에 없는 바로가기. 늘 맨 아래에 나옵니다' : '화면 위쪽에 나옵니다' }[s.id];
+    const note = { albums: d.albums.length ? `앨범 표지. 만든 앨범 ${d.albums.length}개` : '앨범 표지. 만든 앨범이 없어 연도별로 묶습니다', photos: '사진을 한 장씩 펼친 목록', map: '지도', links: menuOf(g.id, d) ? '상단 메뉴에 없는 바로가기. 늘 맨 아래에 나옵니다' : '화면 위쪽에 나옵니다' }[s.id];
     return el('li', { class: s.hidden && 'off' }, el('div', { class: 'what' }, name, note && el('small', {}, note)), el('div', { class: 'row' },
       el('button', { type: 'button', disabled: i === 0, 'aria-label': '위로', onclick: () => set((l) => l.splice(i - 1, 0, l.splice(i, 1)[0])) }, '↑'), el('button', { type: 'button', disabled: i === d.sections.length - 1, 'aria-label': '아래로', onclick: () => set((l) => l.splice(i + 1, 0, l.splice(i, 1)[0])) }, '↓'),
-      el('button', { type: 'button', onclick: () => set((l) => { l[i].hidden = !s.hidden; }) }, s.hidden ? '보이기' : '숨기기')));
+      s.id === 'albums' && el('button', { type: 'button', onclick: () => { open = 'albums'; refresh(); } }, '앨범 관리'), el('button', { type: 'button', onclick: () => set((l) => { l[i].hidden = !s.hidden; }) }, s.hidden ? '보이기' : '숨기기')));
   };
   return [el('div', { class: 'head' }, el('h2', {}, '영역 이름과 순서')), el('p', { class: 'hint' }, '회원 화면에 나오는 순서입니다. 이름을 고치고 칸 밖을 누르면 저장됩니다.'), el('ul', { class: 'items' }, d.sections.map(row))];
 }

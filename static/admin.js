@@ -1,16 +1,16 @@
 // 모임 관리: 첫 화면, 회원, 백업. 게시물 편집은 editor.js에 있습니다.
-import { $, EDITION, FILES, ask, dialog, el, toast } from './common.js?v=26';
-import { ARTS, COLORS, GROUPS } from './groups.js?v=26';
-import { normalize, partName } from './model.js?v=26';
-import { pool } from './upload.js?v=26';
-import { photoLoader } from './photos.js?v=26';
-import { contentTab, load } from './editor.js?v=26';
-import { backupTab, saveBackup } from './backup.js?v=26';
-import { blank } from './fee-model.js?v=26';
-import { qrSvg } from './qr.js?v=26';
-import { feeTab } from './admin-fee.js?v=26';
-import { ledgerTab } from './admin-ledger.js?v=26';
-import { almanacTab } from './almanac.js?v=26';
+import { $, EDITION, FILES, ask, dialog, el, toast } from './common.js?v=27';
+import { ARTS, COLORS, GROUPS } from './groups.js?v=27';
+import { normalize, partName } from './model.js?v=27';
+import { pool } from './upload.js?v=27';
+import { photoLoader } from './photos.js?v=27';
+import { contentTab, load } from './editor.js?v=27';
+import { backupTab, saveBackup } from './backup.js?v=27';
+import { blank } from './fee-model.js?v=27';
+import { qrSvg } from './qr.js?v=27';
+import { feeTab } from './admin-fee.js?v=27';
+import { ledgerTab } from './admin-ledger.js?v=27';
+import { almanacTab } from './almanac.js?v=27';
 
 const KEY = 'moim-admin', TABS = [['content', '내용 편집'], ['members', '회원'], ['almanac', '연감'], ['backup', '백업과 복원']];
 let state = null, turn = 0;
@@ -154,10 +154,10 @@ function todo() {
 }
 const TAB_NAMES = { members: '회원', fee: '회비', backup: '백업' };
 // 모든 모임의 앨범과 영역을 한 화면에서 보이거나 숨깁니다. 바꾼 모임만 저장합니다.
-const SCREENS = ['photos', 'map', 'schedule', 'notices', 'records', 'pages'];
+const SCREENS = ['albums', 'photos', 'map', 'schedule', 'notices', 'records', 'pages'];
 async function screenForm(e) {
-  const open = e.target, label = open.textContent, groups = known().filter((g) => infoOf(g)?.at), got = new Map();
-  if (!groups.length) return toast('아직 내용이 있는 모임이 없습니다.');
+  const open = e.target, label = open.textContent, groups = known().filter(infoOf), got = new Map();
+  if (!groups.length) return toast('모임이 없습니다.');
   open.disabled = true;
   try { await pool(groups, async (g) => { got.set(g.id, await load(g)); open.textContent = `불러오는 중 ${got.size} / ${groups.length}`; }); } catch (err) { toast(err.message); return; } finally { open.disabled = false; open.textContent = label; }
   const error = el('p', { class: 'm-error', role: 'alert', hidden: true }), save = el('button', { type: 'button', class: 'm-main', disabled: true }, '저장'), boxes = [];
@@ -169,10 +169,10 @@ async function screenForm(e) {
     return el('fieldset', { class: 'm-band m-screens' }, el('legend', {}, g.name), [...SCREENS, 'band'].map((k) => {
       const name = k === 'band' ? '밴드 사진' : partName(g.id, data, k), input = el('input', { type: 'checkbox', checked: isOn(data, k), onchange: mark });
       boxes.push({ g, k, input });
-      return el('label', { class: 'm-check' }, input, el('span', {}, k === 'photos' ? `앨범${name === '앨범' ? '' : `(${name})`}` : name));
+      return el('label', { class: 'm-check' }, input, el('span', {}, name));
     }));
   });
-  const all = (on) => el('button', { type: 'button', onclick: () => { boxes.forEach((b) => { if (b.k === 'photos') b.input.checked = on; }); mark(); } }, on ? '모든 모임 앨범 보이기' : '모든 모임 앨범 숨기기');
+  const all = (on) => el('button', { type: 'button', onclick: () => { boxes.forEach((b) => { if (b.k === 'albums') b.input.checked = on; }); mark(); } }, on ? '모든 모임 앨범 보이기' : '모든 모임 앨범 숨기기');
   save.onclick = async () => {
     const list = changed(), ids = [...new Set(list.map((b) => b.g.id))], bad = [];
     save.disabled = true;
@@ -181,6 +181,7 @@ async function screenForm(e) {
       for (const [i, id] of ids.entries()) {
         save.textContent = `저장하는 중 ${i + 1} / ${ids.length}`;
         const old = got.get(id), data = structuredClone(old.data);
+        data.cover.title ||= groups.find((g) => g.id === id).name; // 아직 내용이 없던 모임
         for (const b of list) if (b.g.id === id) { if (b.k === 'band') data.opt.band = b.input.checked; else { const s = data.sections.find((x) => x.id === b.k); if (b.input.checked) delete s.hidden; else s.hidden = true; } }
         try { const r = await api('publish', { group: id, data, base: old.at, what: '앨범과 화면 한꺼번에' }); got.set(id, { ...old, data, at: r.at }); setState(r.state); } catch (err) { bad.push(`${groups.find((g) => g.id === id).name}: ${err.message}`); if (err.status === 401) break; }
       }
@@ -279,7 +280,7 @@ function newGroup() {
         const like = known().find((x) => x.id === form.like.value);
         say('구성을 준비하는 중…');
         // 글과 사진은 가져오지 않고 짜임만 따릅니다. 앨범은 이 창에서 고른 대로 합니다
-        const base = like ? (await load(like)).data : normalize('', { v: 2 }), sections = base.sections.map((s) => { const { hidden, ...rest } = s; return (s.id === 'photos' ? !form.album.checked : hidden) ? { ...rest, hidden: true } : rest; });
+        const base = like ? (await load(like)).data : normalize('', { v: 2 }), sections = base.sections.map((s) => { const { hidden, ...rest } = s; return (s.id === 'albums' ? !form.album.checked : hidden) ? { ...rest, hidden: true } : rest; });
         say('모임을 만드는 중…');
         const made = await api('group', { name: title, fee });
         setState(made.state);

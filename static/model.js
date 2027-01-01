@@ -1,5 +1,5 @@
 // 모임 자료의 모양을 한 가지로 맞추고 날짜를 읽습니다. 회원 화면과 관리자 화면이 함께 씁니다.
-import { GROUPS, SECTIONS } from './groups.js?v=26';
+import { GROUPS, SECTIONS } from './groups.js?v=27';
 
 const pad = (n) => String(n).padStart(2, '0');
 // '2026. 10. 9.', '2026-10', '2026' → '2026-10-09', '2026-10', '2026'. 읽을 수 없으면 빈 글자
@@ -57,10 +57,12 @@ export function normalize(group, data, images = {}) {
   if (FEE_GROUPS.includes(group)) d.links = sortLinks(d.links);
   const had = Array.isArray(d.sections) ? d.sections.filter((s) => SECTIONS[s.id]) : [];
   const order = Object.keys(SECTIONS), map = had.some((s) => s.id === 'map');
-  d.sections = [...had, ...order.filter((id) => id !== 'map' && !had.some((s) => s.id === id)).map((id) => ({ id }))];
+  d.sections = [...had, ...order.filter((id) => id !== 'map' && id !== 'albums' && !had.some((s) => s.id === id)).map((id) => ({ id }))];
   // 다녀온 곳은 사진 바로 위에 둡니다. 추가한 모임에서는 숨겨 두고, 관리자가 '보이기'를 누르면 나옵니다
   const photos = d.sections.findIndex((s) => s.id === 'photos'), ours = GROUPS.some((g) => g.id === group);
   if (!map) d.sections.splice(photos, 0, { id: 'map', ...(!ours || d.sections[photos].hidden ? { hidden: true } : {}) });
+  // 모임 앨범은 사진 바로 위에 둡니다. 이 영역이 없던 때에 사진을 숨겼으면 앨범도 숨긴 채 시작합니다
+  if (!had.some((s) => s.id === 'albums')) { const i = d.sections.findIndex((s) => s.id === 'photos'); d.sections.splice(i, 0, { id: 'albums', ...(d.sections[i].hidden ? { hidden: true } : {}) }); }
   // 처음 한 번만 새 순서(다음 모임, 공지, 다녀온 곳, 사진, 기록)로 맞춥니다. 그 뒤에는 관리자가 정한 순서를 따릅니다
   if (!(d.tidy >= 2) && ours && group !== 'young') d.sections.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
   d.tidy = 2;
@@ -73,13 +75,13 @@ export function normalize(group, data, images = {}) {
 // 화면에서만 빼는 것이라 비밀로 할 내용은 삭제해야 합니다.
 export const early = (x) => isFull(x.from) && x.from > dayKey(), over = (x) => isFull(x.until) && x.until < dayKey();
 export function visible(d) {
-  const shut = new Set(d.albums.filter((a) => a.hidden).map((a) => a.id)), next = { ...d };
+  const shut = new Set(d.albums.filter((a) => a.hidden).map((a) => a.id)), next = { ...d, autoAlbums: !d.albums.length }; // autoAlbums: 만든 앨범이 없어 사진을 연도별 앨범으로 묶습니다
   for (const k of LISTS) next[k] = d[k].filter((x) => !x.hidden && !early(x) && !over(x));
   next.photos = next.photos.filter((p) => !shut.has(p.album));
   return next;
 }
 // 영역의 이름. 관리자가 바꾼 이름이 먼저입니다. 상단 메뉴를 정한 모임의 바로가기는 화면 맨 아래에 모입니다
-export const partName = (group, d, id) => d.sections.find((s) => s.id === id)?.title || (group === 'young' && { photos: '여행 앨범', schedule: '다음 여행' }[id]) || (id === 'links' && menuOf(group, d) ? '함께 쓰는 문서' : SECTIONS[id]);
+export const partName = (group, d, id) => d.sections.find((s) => s.id === id)?.title || (group === 'young' && { photos: '여행 사진', schedule: '다음 여행' }[id]) || (id === 'links' && menuOf(group, d) ? '함께 쓰는 문서' : SECTIONS[id]);
 // 상단 메뉴. 글자는 영역이나 연결의 이름표, { id, name, url, plain }은 직접 만든 메뉴입니다. null이면 영역과 바로가기를 저절로 보입니다
 export function menuOf(group, d) {
   if (d.menu) return d.menu;

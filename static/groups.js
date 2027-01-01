@@ -16,4 +16,4 @@ export const ARTS = [['', '동그라미'], ['wave', '물결'], ['arc', '부채']
 // 표지에서 고르는 모임 색
 export const COLORS = [['', '기본 색'], ['#234b43', '초록'], ['#8c3a2e', '벽돌'], ['#1f3f73', '남색'], ['#3a4a5e', '청회색'], ['#5b3a66', '보라'], ['#6b4a2a', '갈색'], ['#17595f', '청록'], ['#ad2f5b', '진분홍']];
 // 회원 화면의 영역과 처음 순서. 관리자 화면에서 이름과 순서를 바꾸거나 숨길 수 있습니다.
-export const SECTIONS = { schedule: '다음 모임', notices: '공지', links: '바로가기', map: '다녀온 곳', photos: '모임 사진', records: '모임 기록', pages: '모임 안내' };
+export const SECTIONS = { schedule: '다음 모임', notices: '공지', links: '바로가기', map: '다녀온 곳', albums: '모임 앨범', photos: '모임 사진', records: '모임 기록', pages: '모임 안내' };
