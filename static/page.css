@@ -168,7 +168,7 @@ main{flex:1 0 auto}footer{background:var(--main);color:#fff}footer .wrap{display
 [data-group=flower] .locked{background:var(--art),#fde6ec}
 [data-group=flower] .cover{background:var(--art),#fde6ec;color:var(--ink)}
 [data-group=flower] .cover.plain:not(.fee-top) .wrap{padding-block:56px 72px;text-align:center}[data-group=flower] .cover.plain:not(.fee-top) h1{margin-inline:auto}
-[data-group=flower] :is(.cover:not(.fee-top) h1,.m-gate h1) .logo{display:block;width:min(720px,100%);aspect-ratio:916/306;overflow:hidden;background:url(../flower/logo.webp?v=25) 50% 50%/contain no-repeat;text-indent:200%;white-space:nowrap}
+[data-group=flower] :is(.cover:not(.fee-top) h1,.m-gate h1) .logo{display:block;width:min(720px,100%);aspect-ratio:916/306;overflow:hidden;background:url(../flower/logo.webp?v=26) 50% 50%/contain no-repeat;text-indent:200%;white-space:nowrap}
 [data-group=flower] .cover:not(.fee-top) h1{width:min(720px,100%)}
 [data-group=flower] .m-gate h1+p{margin-top:12px;text-align:center}
 [data-group=flower] .since{border-color:var(--main);background:#fff}
@@ -177,7 +177,7 @@ main{flex:1 0 auto}footer{background:var(--main);color:#fff}footer .wrap{display
 @media(forced-colors:active){[data-group=flower] .logo{text-indent:0!important;background:none!important;aspect-ratio:auto!important}}
 
 /* 낭만1번지: 노을 지는 바닷가 마을. 그림은 romantic/scene.svg */
-[data-group=romantic]{--main:#9a4a32;--ink:#3b2219;--soft:#6f554a;--line:#ecdccd;--tint:#fdf6ee;--art:url(../romantic/scene.svg?v=25) 50% 100%/cover no-repeat}
+[data-group=romantic]{--main:#9a4a32;--ink:#3b2219;--soft:#6f554a;--line:#ecdccd;--tint:#fdf6ee;--art:url(../romantic/scene.svg?v=26) 50% 100%/cover no-repeat}
 [data-group=romantic] .locked{background:var(--art),#f8dcc0}
 [data-group=romantic] .cover{background:#f8dfc6;color:var(--ink)}
 [data-group=romantic] .cover:not(.fee-top){background:var(--art),#f8dcc0}
@@ -208,3 +208,4 @@ main{flex:1 0 auto}footer{background:var(--main);color:#fff}footer .wrap{display
 .visit{width:min(640px,100vw - 32px)}.visit .film{margin-top:8px}.visit .film li{flex-basis:min(190px,52vw)}.notes li{display:grid;grid-template-columns:132px minmax(0,1fr);gap:2px 14px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--line)}.notes time{color:var(--soft);font-size:15px}.notes a{display:inline-flex;align-items:center;min-height:32px;text-underline-offset:5px}
 @media(max-width:640px){.notes li{grid-template-columns:minmax(0,1fr)}.map-wait{min-height:420px}html{scroll-padding-top:104px}nav .room{min-height:38px}nav{padding-bottom:4px;justify-content:flex-start}}
 @media(max-width:360px){nav{gap:12px}nav a{font-size:15px}nav .room{padding-inline:12px}}
+[data-group=young] .brand{flex:none}[data-group=young] #go{flex:0 1 auto;overflow-x:auto;scrollbar-width:none}[data-group=young] #go>a{flex:none}[data-group=young] header .room{padding-inline:16px}

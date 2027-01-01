@@ -1,9 +1,9 @@
 // 회원 화면. 모든 모임이 이 파일 하나를 함께 쓰고, 내용은 관리자 화면에서 고칩니다.
-import { $, dialog, dress, el, esc, link, toast } from './common.js?v=25';
-import { named } from './named.js?v=25';
-import { GROUPS, SECTIONS } from './groups.js?v=25';
-import { WHICH, known, bandNew, bandPic, enter, photoUrl, sendPack, sendRsvp, watchPhotos } from './member.js?v=25';
-import { FEE_GROUPS, asDate, asking, dayText, isFull, isPast, lastDay, late, newest, nudge, silent, today, posCss, sortLinks, bandLink as bandOf, cafeLink as cafeOf, addressLink } from './model.js?v=25';
+import { $, dialog, dress, el, esc, link, toast } from './common.js?v=26';
+import { named } from './named.js?v=26';
+import { GROUPS } from './groups.js?v=26';
+import { WHICH, known, bandNew, bandPic, enter, photoUrl, sendPack, sendRsvp, watchPhotos } from './member.js?v=26';
+import { FEE_GROUPS, asDate, asking, dayText, isFull, isPast, lastDay, late, newest, nudge, silent, today, posCss, sortLinks, menuOf, partName, visible, bandLink as bandOf, cafeLink as cafeOf, addressLink } from './model.js?v=26';
 
 const out = 'target="_blank" rel="noopener noreferrer"', DAY = 864e5, FIRST_PHOTOS = 12, FIRST_YEARS = 4;
 const pic = (id, alt = '', full = false, pos = '') => `<img ${pos ? `data-pos="${esc(pos)}"` : ''} data-photo="${esc(id)}" ${full ? `data-full="${full}"` : ''} alt="${esc(alt)}" decoding="async">`;
@@ -11,10 +11,10 @@ const more = (u, label) => (u ? `<a class="more" href="${link(u)}" ${out}>${labe
 // 넣은 지 7일이 안 된 글, 바로가기, 사진, 기록에 붙는 new. 예전에 넣은 공지는 적힌 날짜로 봅니다
 const newTag = (day) => { const n = isFull(day) ? Math.round((today() - asDate(day)) / DAY) : -1; return n >= 0 && n < 7 ? ' <em class="tag new">new</em>' : ''; };
 const GROUP = document.documentElement.dataset.group, YOUNG = GROUP === 'young'; // 영앤부는 여행 수첩 모양입니다
-const MENU = GROUPS.find((g) => g.id === GROUP)?.menu; // 상단 메뉴. 추가한 모임에는 없고, 영역과 바로가기를 저절로 보입니다
+const MENU = GROUPS.find((g) => g.id === GROUP)?.menu; // 처음 상단 메뉴. 관리자 화면에서 바꾼 것이 있으면 그것을 씁니다(model.js의 menuOf)
 // 다녀온 곳 지도. 로그인 화면은 지도를 기다리지 않습니다. 다시 들어온 기기에서는 보관한 파일이라 바로 읽힙니다
 let atlas = null, loading = null;
-const needAtlas = () => (loading ||= import('./atlas.js?v=25').then((m) => { atlas = m; if ($('#map .body')) redraw('map'); }, () => { loading = null; }));
+const needAtlas = () => (loading ||= import('./atlas.js?v=26').then((m) => { atlas = m; if ($('#map .body')) redraw('map'); }, () => { loading = null; }));
 let data, me, rsvp, preview, fee, ledger, people, band, pack, stamps = []; // pack: 여행 준비물(영앤부), people: 총무에게만 오는 회원 명단, band: 밴드에서 온 사진
 const view = { filter: '', word: '', all: false, kind: '', years: false, atlas: '', stamps: false }; // 골라 보기 상태
 
@@ -109,9 +109,10 @@ $('main').addEventListener('submit', (e) => {
 // ---------- 다녀온 곳 ----------
 // 사진, 기록, 지난 일정, 밴드 사진의 제목과 장소에서 지명을 찾습니다. 경조사와 회원 소식은 나들이가 아니므로 뺍니다
 const NEWS = /경조|소식|애사|경사/;
+const bandPics = () => (data.opt.band === false ? [] : band?.photos || []); // 관리자가 밴드 사진을 숨길 수 있습니다
 function map() {
   if (!atlas) { needAtlas(); return '<p class="text map-wait" role="status">지도를 펼치는 중입니다…</p>'; }
-  const day = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }, next = nextTrip(), now = day(Date.now()), list = [...data.photos.filter((p) => !NEWS.test(p.kind || '')), ...data.records.filter((r) => !NEWS.test(r.kind || '')), ...data.schedule.filter((s) => !s.cancelled && isFull(s.start) && isPast(s)).map((s) => ({ title: s.name, place: s.place, date: s.start, url: s.url, spot: s.spot })), ...(band?.photos || []).map((p) => ({ k: p.k, src: p.u, title: p.title || '', date: p.t ? day(p.t) : '', url: bandLink()?.url || '' }))];
+  const day = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }, next = nextTrip(), now = day(Date.now()), list = [...data.photos.filter((p) => !NEWS.test(p.kind || '')), ...data.records.filter((r) => !NEWS.test(r.kind || '')), ...data.schedule.filter((s) => !s.cancelled && isFull(s.start) && isPast(s)).map((s) => ({ title: s.name, place: s.place, date: s.start, url: s.url, spot: s.spot })), ...bandPics().map((p) => ({ k: p.k, src: p.u, title: p.title || '', date: p.t ? day(p.t) : '', url: bandLink()?.url || '' }))];
   stamps = atlas.stampsOf(list, now);
   return atlas.atlas(stamps, next ? atlas.findPlaces(`${next.name} ${next.place || ''}`) : [], view.atlas, view.stamps, dayText);
 }
@@ -135,18 +136,18 @@ const ledgerPage = () => (preview ? 'gagyebu.html#admin' : 'gagyebu.html');
 const bandLink = () => bandOf(data), cafeLink = () => cafeOf(data);
 // 상단 메뉴 하나하나: 화면 안의 영역이면 at, 다른 화면이면 own, 바깥 주소면 url이 있습니다
 function menuItem(k, parts) {
-  if (k.name) return { url: k.url, ...data.links.find((l) => l.name.trim() === k.name), name: k.name, button: true };
+  if (k.name) return { url: k.url, name: k.name, button: !k.plain };
   if (k === 'band') return bandLink() && { ...bandLink(), name: '밴드' };
   if (k === 'cafe') return cafeLink() && { ...cafeLink(), name: '카페' };
   if (k === 'address') return addressLink(data) && { ...addressLink(data), name: '주소록' };
-  if (k === 'fee') return { name: '회비', own: feePage() };
-  if (k === 'ledger') return { name: '가계부', own: ledgerPage() };
+  if (k === 'fee') return fee && { name: '회비', own: feePage() };
+  if (k === 'ledger') return ledger && { name: '가계부', own: ledgerPage() };
   const part = parts.find(([s]) => s.id === k);
   return part && { name: nameOf(part[0]), at: k };
 }
 const anchor = (l) => `<a href="${l.at ? `#${l.at}` : l.own || link(l.url)}" ${l.at || l.own ? '' : out}${l.button ? ' class="room"' : ''}><b>${esc(l.name)}${newTag(l.added)}</b></a>`;
 // 상단 메뉴에 나오지 않는 바로가기
-const papers = (menu) => data.links.filter((l) => !menu.some((m) => m.url && m.url === l.url) && !(menu.some((m) => m.own && m.name === l.name.trim())));
+const papers = (menu) => data.links.filter((l) => !menu.some((m) => m.url && m.url === l.url) && !(fee && l.name.trim() === '회비') && !(ledger && l.name.trim() === '가계부'));
 function linkList() {
   if (ledger) { // 예전 '가계부' 문서 버튼이 있으면 그 자리에, 없으면 맨 앞에 넣습니다
     const at = data.links.findIndex((l) => l.name.trim() === '가계부'), rest = data.links.filter((l) => l.name.trim() !== '가계부');
@@ -189,15 +190,16 @@ $('#menu').addEventListener('click', (e) => {
 });
 
 // ---------- 사진 ----------
+const firstPhotos = () => (data.opt.first === 0 ? Infinity : data.opt.first || FIRST_PHOTOS); // 처음에 보일 사진 수
 let shown = []; // 지금 목록에 있는 사진. 크게 보기에서 앞뒤로 넘길 때 씁니다
 const chips = (name, list, on) => (list.length > 2 ? `<div class="chips" data-chips="${name}" role="group" aria-label="골라 보기">${list.map(([v, t]) => `<button type="button" data-value="${esc(v)}" aria-pressed="${v === on}">${esc(t)}</button>`).join('')}</div>` : '');
 // 밴드에 올린 사진. 기기에서 바로 열고, 열리지 않으면 작은 크기 → 원래 크기 → 서버 순서로 받습니다
 let bandShown = [], small = true;
 const sized = (u) => (small && !u.includes('?') ? `${u}?type=w640` : u);
 function film() {
-  if (!band?.photos?.length) return '';
+  if (!bandPics().length) return '';
   const to = bandLink()?.url || '';
-  bandShown = band.photos.map((p) => { const d = new Date(p.t); return { k: p.k, src: p.u, title: p.title || '밴드 사진', date: p.t ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : '', url: to }; });
+  bandShown = bandPics().map((p) => { const d = new Date(p.t); return { k: p.k, src: p.u, title: p.title || '밴드 사진', date: p.t ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : '', url: to }; });
   return `<section class="from-band"><div class="group"><h3>밴드에 올린 사진</h3>${more(to, '밴드에서 보기')}</div><ul class="film" tabindex="0" aria-label="밴드에 올린 사진">${bandShown.map((p, i) => `<li><button type="button" class="pic" data-film="${i}" aria-label="${esc(p.title)}, 크게 보기"><img data-band="${esc(p.k)}" src="${esc(sized(p.src))}" alt="" loading="lazy" decoding="async"></button><b>${esc(p.title)}${newTag(p.date)}</b>${p.date ? `<small>${dayText(p.date)}</small>` : ''}</li>`).join('')}</ul></section>`;
 }
 $('main').addEventListener('error', async (e) => {
@@ -212,7 +214,7 @@ $('main').addEventListener('error', async (e) => {
 // 지난해들의 같은 달에 찍은 사진 한 장. 날마다 다른 사진을 고릅니다
 function memory() {
   const now = today(), list = data.photos.filter((p) => p.img && +(p.date || '').slice(5, 7) === now.getMonth() + 1 && +p.date.slice(0, 4) < now.getFullYear());
-  if (!YOUNG || !list.length) return '';
+  if (!(data.opt.memory ?? YOUNG) || !list.length) return '';
   const p = list[Math.floor(now / DAY) % list.length], n = now.getFullYear() - +p.date.slice(0, 4);
   return `<section class="memory">${pic(p.img, p.title || '', true)}<div><h3>${n}년 전 이맘때</h3><p><b>${esc(p.title || '')}</b>${[dayText(p.date), p.place].filter(Boolean).map((t) => `<br>${esc(t)}`).join('')}</p>${more(p.url, '그날의 글 보기')}</div></section>`;
 }
@@ -230,13 +232,13 @@ function photoList() {
   const groups = new Map();
   for (const p of shown) { const a = albumOf(p), key = a ? `a${a.id}` : `y${(p.date || '').slice(0, 4)}`; if (!groups.has(key)) groups.set(key, { a, y: (p.date || '').slice(0, 4), list: [] }); groups.get(key).list.push(p); }
   shown = [...groups.values()].flatMap((g) => g.list);
-  let room = view.all ? Infinity : FIRST_PHOTOS, html = '';
+  let room = view.all ? Infinity : firstPhotos(), html = '';
   for (const g of groups.values()) {
     if (room <= 0) break;
     html += `<section class="page${g.a ? ' trip' : ''}"><div class="group"><h3>${g.a ? esc(g.a.name) : g.y || '그 밖의 사진'}${g.a?.period ? `<small>${esc(g.a.period)}</small>` : ''}</h3>${more(g.a?.url, '앨범 전체 보기')}</div><ul class="grid">${g.list.slice(0, room).map(card).join('')}</ul></section>`;
     room -= g.list.length;
   }
-  return html + (!view.all && shown.length > FIRST_PHOTOS ? `<button type="button" class="wide" id="all-photos">사진 ${shown.length - FIRST_PHOTOS}장 더 보기</button>` : '');
+  return html + (!view.all && shown.length > firstPhotos() ? `<button type="button" class="wide" id="all-photos">사진 ${shown.length - firstPhotos()}장 더 보기</button>` : '');
 }
 function card(p) {
   const label = esc(p.title || '사진'), n = shown.indexOf(p), info = [dayText(p.date), p.place].filter(Boolean).join(', ');
@@ -299,16 +301,16 @@ function records() {
 
 // ---------- 그리기 ----------
 const make = { schedule, notices, photos, records, pages, map };
-const nameOf = (s) => s.title || (YOUNG && { photos: '여행 앨범', schedule: '다음 여행' }[s.id]) || SECTIONS[s.id];
+const nameOf = (s) => partName(GROUP, data, s.id);
 function draw(next) {
-  if (next) { ({ data, me, rsvp, preview, fee, ledger, people } = next); if (next.band || !band) band = next.band; if (!packJobs) pack = next.pack; }
+  if (next) { ({ data, me, rsvp, preview, fee, ledger, people } = next); if (next.band || !band) band = next.band; if (!packJobs) pack = next.pack; data = visible(data); }
   fee ||= FEE_GROUPS.includes(GROUP);
   ledger ||= Boolean(GROUPS.find((g) => g.id === GROUP)?.ledger); // 연결하기 전에도 가계부 버튼이 나옵니다
   const parts = data.sections.filter((s) => !s.hidden && s.id !== 'links').map((s) => [s, make[s.id]()]).filter(([, html]) => html);
   dress(data.cover);
   if (data.cover.title) document.title = data.cover.title;
   // 상단 메뉴를 정한 모임은 그대로 한 줄에 놓고, 나머지 바로가기는 맨 아래에 모읍니다
-  const links = data.sections.find((s) => s.id === 'links') || { id: 'links' }, menu = MENU?.map((k) => menuItem(k, parts)).filter(Boolean);
+  const links = data.sections.find((s) => s.id === 'links') || { id: 'links' }, menu = menuOf(GROUP, data)?.map((k) => menuItem(k, parts)).filter(Boolean);
   if (menu) {
     $('#menu').hidden = YOUNG; $('#go').hidden = !YOUNG;
     $(YOUNG ? '#go' : '#menu').innerHTML = menu.map(anchor).join('');
@@ -321,7 +323,7 @@ function draw(next) {
   document.querySelectorAll('.cover [data-pos]').forEach((img) => { img.style.objectPosition = posCss(img.dataset.pos); });
   const rest = menu && !links.hidden ? papers(menu) : [];
   if (rest.length) {
-    $('main').insertAdjacentHTML('beforeend', `<section class="papers" id="papers"><div class="wrap"><h2>함께 쓰는 문서</h2><ul>${rest.map((l) => `<li><a href="${link(l.url)}" ${out}>${esc(l.name)}</a></li>`).join('')}</ul></div></section>`);
+    $('main').insertAdjacentHTML('beforeend', `<section class="papers" id="papers"><div class="wrap"><h2>${esc(nameOf(links))}</h2><ul>${rest.map((l) => `<li><a href="${link(l.url)}" ${out}>${esc(l.name)}</a></li>`).join('')}</ul></div></section>`);
   }
   watchPhotos();
   if (band && !preview && !asked) { asked = true; bandNew().then((got) => { if (got) { band = got; if ($('#photos .body')) { redraw('photos'); if ($('#map .body')) redraw('map'); } else draw(); } }); }

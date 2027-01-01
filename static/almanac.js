@@ -1,17 +1,19 @@
 // 모임 연감: 한 해의 일정, 사진, 회비 결산을 책처럼 엮어 PDF로 저장합니다. 서버에는 아무것도 저장하지 않습니다.
-import { el, toast } from './common.js?v=25';
-import { api, pictures, working } from './admin.js?v=25';
-import { load } from './editor.js?v=25';
-import { dayText, posCss } from './model.js?v=25';
-import { byKind, clean, ledger } from './fee-model.js?v=25';
-import { pool } from './upload.js?v=25';
+import { el, toast } from './common.js?v=26';
+import { api, pictures, working } from './admin.js?v=26';
+import { load } from './editor.js?v=26';
+import { dayText, posCss } from './model.js?v=26';
+import { byKind, clean, ledger } from './fee-model.js?v=26';
+import { pool } from './upload.js?v=26';
 
 const MAIN = { gosamo: '#234b43', sarang: '#8c3a2e', eagle: '#3a4a5e', romantic: '#9a4a32', young: '#26292e', korean: '#5b3a66', flower: '#ad2f5b' }; // page.css의 모임 색과 같습니다
 const yearOf = (s) => +String(s || '').slice(0, 4) || 0, monthOf = (s) => +String(s || '').slice(5, 7) || 0, won = (n) => `${Math.round(n).toLocaleString('ko-KR')}원`;
 const byDate = (a, b) => (a.date || a.start || '').localeCompare(b.date || b.start || '');
 
 export async function almanacTab(g) {
-  const [{ data: d }, fee] = await Promise.all([load(g), g.fee ? api('fee', { group: g.id }).then((r) => (r.at > 0 ? clean(r.data) : null)) : null]);
+  let [{ data: d }, fee] = await Promise.all([load(g), g.fee ? api('fee', { group: g.id }).then((r) => (r.at > 0 ? clean(r.data) : null)) : null]);
+  d = { ...d };
+  for (const k of ['photos', 'records', 'notices', 'schedule']) d[k] = d[k].filter((x) => !x.hidden); // 하나씩 숨긴 것은 연감에도 넣지 않습니다
   const now = new Date().getFullYear(), had = new Set([...d.photos, ...d.records, ...d.notices].map((x) => yearOf(x.date)).concat(d.schedule.map((s) => yearOf(s.start)), fee ? [...Object.keys(fee.dues), ...fee.entries.filter((e) => !e.plan).map((e) => e.date)].map(yearOf) : []).filter((y) => y > 1900 && y <= now));
   const years = [...had].sort((a, b) => b - a), box = el('div', { class: 'book-box' }), say = el('p', { role: 'status', class: 'hint' });
   if (!years.length) return el('section', { class: 'panel' }, el('h2', {}, '연감'), el('p', {}, '날짜가 적힌 사진, 일정, 기록이 있으면 한 해를 한 권으로 엮을 수 있습니다. 내용 편집에서 먼저 넣어 주세요.'));

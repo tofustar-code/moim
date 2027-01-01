@@ -1,9 +1,9 @@
 // 게시물 편집: 영역마다 추가, 수정, 삭제, 순서 바꾸기. 저장하면 회원 화면에 바로 나옵니다.
-import { $, dialog, el, toast } from './common.js?v=25';
-import { ARTS, COLORS, GROUPS, SECTIONS } from './groups.js?v=25';
-import { asDate, asking, dayText, isFull, late, nudge, silent, addressLink, bandLink, cafeLink, newId, newest, normalize, posCss, posOf, toDay, today } from './model.js?v=25';
-import { api, pictures, route, savedAt, setState, working } from './admin.js?v=25';
-import { uploadPhotos } from './upload.js?v=25';
+import { $, dialog, el, toast } from './common.js?v=26';
+import { ARTS, COLORS } from './groups.js?v=26';
+import { asDate, asking, dayKey, dayText, early, isFull, late, menuOf, nudge, over, partName, silent, addressLink, bandLink, cafeLink, newId, newest, normalize, posCss, posOf, toDay, today, visible } from './model.js?v=26';
+import { api, pictures, route, savedAt, setState, working } from './admin.js?v=26';
+import { uploadPhotos } from './upload.js?v=26';
 
 const POS = { img: 'pos', img2: 'pos2', img3: 'pos3' }; // 표지 사진과 보일 부분
 // 입력 칸: [이름, 제목, 종류, 설명]
@@ -13,8 +13,8 @@ const KINDS = {
   cover: { name: '표지', one: '표지', fields: [['title', '모임 이름', 'text!'], ['text', '소개 글', 'text'], ['since', '모임을 시작한 날', 'day', '적으면 함께한 날 수가 나옵니다.'], ['img', '표지 사진', 'photo', '가로로 찍은 큰 사진(가로 1600픽셀 이상)이 가장 선명합니다. 카카오톡으로 받은 사진보다 휴대폰에 있는 원본이 좋습니다.'], ['caption', '사진 설명', 'text'], ['img2', '사진 2', 'photo'], ['img3', '사진 3', 'photo'], ['color', '모임 색', 'color', '표지 바탕과 강조에 쓰입니다.'], ['art', '표지 무늬', 'art']] },
   schedule: { name: '일정', one: '일정', fields: [['name', '모임 이름', 'text!'], ['start', '날짜', 'day', '정해지지 않았으면 비우거나 2026-11처럼 월까지만 적으세요.'], ['end', '마지막 날', 'day', '하루 모임이면 비워 두세요.'], ['due', '참석 답 마감일', 'day', '이날까지 답해 달라고 안내합니다. 아직 답하지 않은 회원은 일정 목록과 총무 화면에 나옵니다.'], ['place', '장소', 'text'], ['note', '안내', 'long'], ['url', '공지 주소', 'url'], ['img', '안내 그림', 'photo'], ['cancelled', '취소된 모임', 'check']],
     sort: (a, b) => (b.start || '9999').localeCompare(a.start || '9999'), title: (x) => x.name, info: (x) => [x.start ? dayText(x.start) + (x.end ? ` ~ ${dayText(x.end)}` : '') : '날짜 미정', x.place, x.due && `답 마감 ${dayText(x.due)}`, x.cancelled && '취소', isFull(x.end || x.start) && asDate(x.end || x.start) < today() && '지난 모임'] },
-  notices: { name: '공지', one: '공지', fields: [['title', '제목', 'text!'], ['date', '날짜', 'day'], ['body', '내용', 'long'], ['img', '사진', 'photo'], ['url', '관련 주소', 'url'], ['pin', '중요 공지로 맨 위에 두기', 'check']],
-    sort: (a, b) => Boolean(b.pin) - Boolean(a.pin) || newest(a, b), title: (x) => x.title, info: (x) => [x.pin && '중요', dayText(x.date)] },
+  notices: { name: '공지', one: '공지', fields: [['title', '제목', 'text!'], ['date', '날짜', 'day'], ['body', '내용', 'long'], ['img', '사진', 'photo'], ['url', '관련 주소', 'url'], ['from', '보이기 시작할 날', 'day', '미리 적어 두면 이날부터 회원 화면에 나옵니다. 비우면 바로 나옵니다.'], ['until', '마지막으로 보일 날', 'day', '이날이 지나면 회원 화면에서 저절로 내려갑니다. 글은 여기에 그대로 남습니다.'], ['pin', '중요 공지로 맨 위에 두기', 'check']],
+    sort: (a, b) => Boolean(b.pin) - Boolean(a.pin) || newest(a, b), title: (x) => x.title, info: (x) => [x.pin && '중요', dayText(x.date), isFull(x.from) && `${dayText(x.from)}부터`, isFull(x.until) && `${dayText(x.until)}까지`] },
   links: { name: '바로가기', one: '바로가기', fields: [['name', '이름', 'text!'], ['url', '주소', 'url!'], ['note', '짧은 설명', 'text']], title: (x) => x.name, info: (x) => [x.note] },
   photos: { name: '사진', one: '사진', fields: [['img', '사진', 'photo!'], ['title', '제목', 'text!'], ['date', '날짜', 'day', DAY_HINT], ['place', '장소', 'text'], SPOT, ['kind', '구분', 'kind', '예: 국내, 해외, 여행. 회원 화면에서 골라 볼 수 있습니다.'], ['album', '앨범', 'album'], ['url', '게시물 주소', 'url', '밴드나 카페 글 주소. 사진을 누르면 이 글이 열립니다.'], ['title2', '두 번째 게시물 제목', 'text'], ['url2', '두 번째 게시물 주소', 'url'], ['big', '크게 보이기', 'check'], ['wide', '가로로 긴 사진(두 칸 차지)', 'check']],
     sort: newest, title: (x) => x.title || '제목 없는 사진', info: (x, d) => [dayText(x.date), x.place, x.kind, d.albums.find((a) => a.id === x.album)?.name, x.big ? '크게' : x.wide && '가로로 길게'] },
@@ -25,6 +25,8 @@ const KINDS = {
 const ORDERED = new Set(['links', 'albums', 'pages']); // 관리자가 순서를 정하는 영역
 const PAGE = 30;
 let g, d, at, rsvp, people = [], page = '', open = 'cover', word = '', room = PAGE;
+let picked = null; // 사진을 여러 장 고르는 중이면 고른 사진의 번호
+const EXTRA = { menu: '상단 메뉴', layout: '영역 이름과 순서' };
 
 // 받은 내용은 창을 닫을 때까지 갖고 있습니다. 1분 안에 다시 열면 묻지 않고, 그 뒤에는 바뀌었는지만 묻습니다.
 const had = new Map();
@@ -37,7 +39,7 @@ export async function load(group) {
 }
 export async function contentTab(group, users = [], url = '') {
   people = users; page = url;
-  if (g?.id !== group.id) { open = 'cover'; word = ''; room = PAGE; }
+  if (g?.id !== group.id) { open = 'cover'; word = ''; room = PAGE; picked = null; }
   g = group;
   ({ data: d, at, rsvp } = await load(group));
   d.cover.title ||= group.name;
@@ -46,7 +48,7 @@ export async function contentTab(group, users = [], url = '') {
 
 // ---------- 저장 ----------
 async function save(next, message, undo = true) {
-  const before = d, r = await working(() => api('publish', { group: g.id, data: next, base: at, what: KINDS[open]?.name || '영역 이름과 순서' }));
+  const before = d, r = await working(() => api('publish', { group: g.id, data: next, base: at, what: KINDS[open]?.name || EXTRA[open] }));
   d = next;
   at = r.at;
   keep(g.id, { data: d, at, rsvp });
@@ -64,10 +66,10 @@ const change = (fn) => { const next = structuredClone(d); fn(next); return next;
 const box = el('div', { class: 'editor' });
 function paint() { refresh(); return box; }
 function refresh() {
-  const tabs = [...Object.keys(KINDS), 'layout'];
+  const tabs = [...Object.keys(KINDS), ...Object.keys(EXTRA)];
   const count = (k) => (Array.isArray(d[k]) ? ` ${d[k].length}` : '');
-  box.replaceChildren(el('nav', { class: 'side', 'aria-label': '편집할 영역' }, tabs.map((k) => el('button', { type: 'button', 'aria-pressed': String(k === open), onclick: () => { open = k; word = ''; room = PAGE; refresh(); } }, k === 'layout' ? '영역 이름과 순서' : KINDS[k].name, el('span', {}, count(k))))),
-    el('section', { class: 'panel' }, open === 'layout' ? layout() : open === 'cover' ? coverPanel() : listPanel(open)));
+  box.replaceChildren(el('nav', { class: 'side', 'aria-label': '편집할 영역' }, tabs.map((k) => el('button', { type: 'button', 'aria-pressed': String(k === open), onclick: () => { open = k; word = ''; room = PAGE; picked = null; refresh(); } }, EXTRA[k] || KINDS[k].name, el('span', {}, count(k))))),
+    el('section', { class: 'panel' }, open === 'layout' ? layout() : open === 'menu' ? menuPanel() : open === 'cover' ? coverPanel() : listPanel(open)));
   pictures.watch(box);
 }
 const thumb = (id, pos) => { const img = el('img', { 'data-photo': id, alt: '', class: 'thumb' }); if (pos) img.style.objectPosition = posCss(pos); return img; };
@@ -87,26 +89,100 @@ function listPanel(kind) {
   const k = KINDS[kind], all = k.sort ? [...d[kind]].sort(k.sort) : d[kind], key = word.replace(/\s/g, '').toLowerCase();
   const list = all.filter((x) => !key || [k.title(x), ...k.info(x, d), x.body, x.date].filter(Boolean).join('').replace(/\s/g, '').toLowerCase().includes(key));
   const move = (x, by) => { const next = change((n) => { const l = n[kind], i = l.findIndex((y) => y.id === x.id); l.splice(i + by, 0, l.splice(i, 1)[0]); }); lock(); save(next, '순서를 바꿨습니다.').catch(fix); };
-  const ask = kind === 'schedule' ? asking(d.schedule) : [];
+  const ask = kind === 'schedule' ? asking(d.schedule.filter((x) => !x.hidden)) : [];
+  const many_ = kind === 'photos' && picked, flip = (x) => { lock(); save(change((n) => { const y = n[kind].find((z) => z.id === x.id); if (y.hidden) delete y.hidden; else y.hidden = true; }), x.hidden ? '회원 화면에 다시 보입니다.' : '회원 화면에서 숨겼습니다. 내용은 그대로 있습니다.').catch(fix); };
   const items = list.slice(0, room).map((x) => {
     const i = all.indexOf(x), mine = kind === 'schedule' ? rsvp.filter((r) => r.e === x.id) : [], yes = mine.filter((r) => r.yes), no = mine.filter((r) => !r.yes);
-    return el('li', {}, 'img' in x && x.img && thumb(x.img), el('div', { class: 'what' }, el('b', {}, k.title(x)), el('small', {}, k.info(x, d).filter(Boolean).join(', ')),
+    const tick = many_ && el('input', { type: 'checkbox', class: 'tick', checked: picked.has(x.id), 'aria-label': `${k.title(x)} 고르기`, onchange: (e) => { if (e.target.checked) picked.add(x.id); else picked.delete(x.id); count(); } });
+    return el('li', { class: (x.hidden || early(x) || over(x)) && 'off' }, tick, 'img' in x && x.img && thumb(x.img), el('div', { class: 'what' }, el('b', {}, k.title(x)), el('small', {}, [x.hidden && '숨김', !x.hidden && early(x) && '예약', !x.hidden && over(x) && '기간 지남', kind === 'photos' && !x.hidden && d.albums.find((a) => a.id === x.album)?.hidden && '숨긴 앨범의 사진', ...k.info(x, d)].filter(Boolean).join(', ')),
       mine.length ? el('small', {}, [yes.length && `참석 ${yes.length}명(${yes.map((r) => r.name).join(', ')})`, no.length && `불참 ${no.length}명(${no.map((r) => r.name).join(', ')})`].filter(Boolean).join(' / ')) : null, ask.includes(x) ? unanswered(x) : null),
     el('div', { class: 'row' }, ORDERED.has(kind) && !key && [el('button', { type: 'button', disabled: i === 0, 'aria-label': `${k.title(x)} 위로`, onclick: () => move(x, -1) }, '↑'), el('button', { type: 'button', disabled: i === all.length - 1, 'aria-label': `${k.title(x)} 아래로`, onclick: () => move(x, 1) }, '↓')].flat(),
-      el('button', { type: 'button', onclick: () => edit(kind, x) }, '수정'), el('button', { type: 'button', class: 'danger', onclick: () => drop(kind, x) }, '삭제')));
+      !many_ && [el('button', { type: 'button', 'aria-label': `${k.title(x)} ${x.hidden ? '보이기' : '숨기기'}`, onclick: () => flip(x) }, x.hidden ? '보이기' : '숨기기'),
+        el('button', { type: 'button', onclick: () => edit(kind, x) }, '수정'), el('button', { type: 'button', class: 'danger', onclick: () => drop(kind, x) }, '삭제')]));
   });
   const search = all.length > 10 && el('input', { type: 'search', placeholder: `${k.name} 검색`, 'aria-label': `${k.name} 검색`, value: word, oninput: (e) => { word = e.target.value; room = PAGE; clearTimeout(search.timer); search.timer = setTimeout(() => { refresh(); const s = $('input[type=search]', box); s?.focus(); s?.setSelectionRange(word.length, word.length); }, 200); } });
-  return [el('div', { class: 'head' }, el('h2', {}, k.name), search, kind === 'photos' && el('button', { type: 'button', onclick: many }, '여러 장 올리기'), el('button', { type: 'button', class: 'main', onclick: () => edit(kind) }, `${k.one} 추가`)), kind === 'links' && noAddress(),
+  const { bar, count } = many_ ? pickBar(list) : {};
+  return [(kind === 'albums' || kind === 'photos') && albumPanel(), el('div', { class: 'head' }, el('h2', {}, k.name), search, kind === 'photos' && all.length > 1 && el('button', { type: 'button', 'aria-pressed': String(Boolean(picked)), onclick: () => { picked = picked ? null : new Set(); refresh(); } }, picked ? '고르기 끝내기' : '여러 장 고르기'), kind === 'photos' && el('button', { type: 'button', onclick: many }, '여러 장 올리기'), el('button', { type: 'button', class: 'main', onclick: () => edit(kind) }, `${k.one} 추가`)), kind === 'links' && noAddress(), bar,
     items.length ? el('ul', { class: 'items' }, items) : el('p', { class: 'hint' }, key ? '찾는 내용이 없습니다.' : `아직 ${k.name} 내용이 없습니다. 비어 있는 영역은 회원 화면에 나오지 않습니다.`),
     list.length > room && el('button', { type: 'button', class: 'wide', onclick: () => { room += PAGE; refresh(); } }, `${list.length - room}개 더 보기`)].filter(Boolean);
 }
 // 상단 메뉴에 나오기로 했는데 주소가 없는 것
 function noAddress() {
-  const menu = GROUPS.find((x) => x.id === g.id)?.menu || [], none = [['band', '밴드', bandLink], ['cafe', '카페', cafeLink], ['address', '주소록', addressLink]].filter(([k, , find]) => menu.includes(k) && !find(d)).map(([, n]) => n);
+  const menu = menuOf(g.id, d) || [], none = [['band', '밴드', bandLink], ['cafe', '카페', cafeLink], ['address', '주소록', addressLink]].filter(([k, , find]) => menu.includes(k) && !find(d)).map(([, n]) => n);
   return none.length ? el('p', { class: 'warn' }, `상단 메뉴의 ${none.join(', ')}에 연결할 주소가 없어 회원 화면에 나오지 않습니다. 바로가기 추가를 눌러 이름을 ${none.map((n) => `'${n}'`).join(', ')}(으)로 적고 주소를 넣어 주세요.`) : null;
 }
-const lock = () => box.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+const lock = () => box.querySelectorAll('button,input,select').forEach((b) => { b.disabled = true; });
 const fix = (err) => { refresh(); problem(err); };
+// ---------- 앨범 ----------
+// 회원 화면의 앨범(사진 영역)을 통째로 보이거나 숨기고, 무엇을 얼마나 보일지 정합니다.
+function albumPanel() {
+  const part = d.sections.find((s) => s.id === 'photos'), off = Boolean(part.hidden), name = partName(g.id, d, 'photos');
+  const put = (fn, message) => { lock(); save(change(fn), message).catch(fix); };
+  const check = (label, hint, on, fn, still) => el('label', { class: 'm-check' }, el('input', { type: 'checkbox', checked: on, disabled: still, onchange: (e) => put((n) => fn(n, e.target.checked), '저장했습니다. 회원 화면에 바로 나옵니다.') }), el('span', {}, label, el('small', {}, hint)));
+  const first = el('select', { disabled: off, onchange: (e) => put((n) => { n.opt.first = +e.target.value; }, '저장했습니다.') }, [[6, '6장'], [12, '12장'], [24, '24장'], [48, '48장'], [0, '모두']].map(([v, t]) => el('option', { value: v, selected: v === (d.opt.first ?? 12) }, t)));
+  return el('section', { class: 'switches' }, el('h3', {}, '메인 화면의 앨범'),
+    check('메인 화면에 앨범 보이기', off ? '지금은 숨겨 두었습니다. 사진은 지워지지 않고 그대로 있습니다.' : `회원 화면에 '${name}' 영역으로 나옵니다. 끄면 영역과 상단 메뉴에서 함께 사라집니다.`, !off, (n, on) => { const s = n.sections.find((x) => x.id === 'photos'); if (on) delete s.hidden; else s.hidden = true; }),
+    check('밴드에서 가져온 사진도 보이기', '모임 관리 첫 화면의 밴드 사진에서 연결한 모임만 나옵니다. 끄면 다녀온 곳 지도에서도 빠집니다.', d.opt.band !== false, (n, on) => { n.opt.band = on; }),
+    check('이맘때 사진 보이기', '지난해들의 같은 달에 찍은 사진을 날마다 한 장씩 보여 줍니다.', d.opt.memory ?? g.id === 'young', (n, on) => { n.opt.memory = on; }, off),
+    el('label', { class: 'pick-first' }, el('span', {}, '처음에 보일 사진 수'), first),
+    el('p', { class: 'hint' }, '앨범이나 사진을 하나씩 숨기려면 아래 목록에서 숨기기를 누릅니다. 다녀온 곳 지도는 영역 이름과 순서에서 따로 숨깁니다.'));
+}
+// 고른 사진을 한꺼번에 앨범에 넣거나 숨기거나 삭제합니다.
+function pickBar(list) {
+  const say = el('b'), album = el('select', { 'aria-label': '옮길 앨범' }, el('option', { value: '' }, '앨범에서 빼기'), d.albums.map((a) => el('option', { value: a.id }, a.name)));
+  if (d.albums.length) album.value = d.albums[0].id;
+  const count = () => { const away = [...picked].filter((id) => !list.some((x) => x.id === id)).length; say.textContent = `${picked.size}장 고름${away ? ` (안 보이는 ${away}장 포함)` : ''}`; };
+  const run = (message, fn, sure) => () => {
+    const ids = new Set(picked);
+    if (!ids.size) return toast('사진을 먼저 골라 주세요.');
+    if (sure && !confirm(`사진 ${ids.size}장을 ${sure}`)) return;
+    lock();
+    save(change((n) => fn(n, (p) => ids.has(p.id))), `사진 ${ids.size}장을 ${message}`).then(() => { picked = new Set(); refresh(); }).catch(fix);
+  };
+  const button = (label, onclick, kind) => el('button', { type: 'button', class: kind, onclick }, label);
+  count();
+  return { count, bar: el('div', { class: 'picked' }, say, el('div', { class: 'row' },
+    button('모두 고르기', () => { const full = list.every((x) => picked.has(x.id)); list.forEach((x) => (full ? picked.delete(x.id) : picked.add(x.id))); refresh(); }),
+    d.albums.length > 0 && album, d.albums.length > 0 && button('앨범 바꾸기', run('옮겼습니다.', (n, on) => n.photos.forEach((p) => { if (on(p)) p.album = album.value; }))),
+    button('숨기기', run('숨겼습니다.', (n, on) => n.photos.forEach((p) => { if (on(p)) p.hidden = true; }))), button('보이기', run('다시 보입니다.', (n, on) => n.photos.forEach((p) => { if (on(p)) delete p.hidden; }))),
+    button('삭제', run('삭제했습니다.', (n, on) => { n.photos = n.photos.filter((p) => !on(p)); }, '삭제할까요?'), 'danger'))) };
+}
+// ---------- 상단 메뉴 ----------
+const JOINTS = { band: '밴드', cafe: '카페', fee: '회비', ledger: '가계부', address: '주소록' };
+function menuPanel() {
+  const set = menuOf(g.id, d), parts = d.sections.map((s) => s.id).filter((id) => id !== 'links'), seen = visible(d);
+  const all = [...parts, 'band', 'cafe', g.fee && 'fee', g.ledger && 'ledger', 'address'].filter(Boolean);
+  // 메뉴를 정하지 않은 모임은 지금 저절로 나오는 것에서 시작합니다
+  const now = set ? set.filter((k) => k.name || all.includes(k)) : all.filter((k) => !why(k)), rest = all.filter((k) => !now.includes(k));
+  const put = (next, message = '상단 메뉴를 바꿨습니다.') => { lock(); save(change((n) => { n.menu = next; }), message).catch(fix); };
+  const nameOf = (k) => k.name || JOINTS[k] || partName(g.id, d, k);
+  // 메뉴에 넣어도 회원 화면에 나오지 않는 까닭
+  function why(k) {
+    const find = { band: bandLink, cafe: cafeLink, address: addressLink }[k];
+    if (find) return find(seen) ? '' : '바로가기에 주소를 넣으면 나옵니다';
+    if (k.name || JOINTS[k]) return '';
+    if (d.sections.find((s) => s.id === k)?.hidden) return '숨긴 영역입니다. 영역 이름과 순서에서 보이기를 누르면 나옵니다';
+    return ['notices', 'records', 'pages', 'schedule'].includes(k) && !seen[k].length && !(k === 'schedule' && g.id === 'young') ? '내용을 넣으면 나옵니다' : '';
+  }
+  const row = (k, i) => {
+    const on = i >= 0, name = nameOf(k), jump = (by) => { const l = [...now]; l.splice(i + by, 0, l.splice(i, 1)[0]); put(l); };
+    return el('li', { class: !on && 'off' }, el('div', { class: 'what' }, el('b', {}, name), el('small', {}, [k.name && k.url, on && why(k)].filter(Boolean).join(' · '))), el('div', { class: 'row' },
+      on && [el('button', { type: 'button', disabled: i === 0, 'aria-label': `${name} 앞으로`, onclick: () => jump(-1) }, '↑'), el('button', { type: 'button', disabled: i === now.length - 1, 'aria-label': `${name} 뒤로`, onclick: () => jump(1) }, '↓')],
+      k.name ? [el('button', { type: 'button', onclick: () => own(k) }, '수정'), el('button', { type: 'button', class: 'danger', onclick: () => { if (confirm(`'${name}' 메뉴를 삭제할까요?`)) put(now.filter((x) => x !== k), '삭제했습니다.'); } }, '삭제')]
+        : el('button', { type: 'button', 'aria-label': `${name} ${on ? '숨기기' : '보이기'}`, onclick: () => put(on ? now.filter((x) => x !== k) : [...now, k]) }, on ? '숨기기' : '보이기')));
+  };
+  // 사이트나 문서로 가는 메뉴를 직접 만듭니다
+  function own(k) {
+    const fields = [['name', '메뉴 이름', 'text!'], ['url', '주소', 'url!'], ['strong', '색이 있는 버튼으로 눈에 띄게', 'check']].map((f) => field(f, f[0] === 'strong' ? !k?.plain : k?.[f[0]]));
+    formDialog(k ? '메뉴 수정' : '메뉴 추가', fields.map((f) => f.node), async (form) => {
+      const v = Object.fromEntries(fields.map((f) => [f.key, f.read(form)])), next = { id: k?.id || newId(), name: v.name, url: v.url, ...(!v.strong && { plain: true }) };
+      await save(change((n) => { n.menu = k ? now.map((x) => (x === k ? next : x)) : [...now, next]; }), '저장했습니다. 회원 화면에 바로 나옵니다.');
+    });
+  }
+  return [el('div', { class: 'head' }, el('h2', {}, '상단 메뉴'), d.menu && el('button', { type: 'button', onclick: () => { if (confirm('상단 메뉴를 처음 모습으로 되돌릴까요?')) { lock(); save(change((n) => { delete n.menu; }), '처음 메뉴로 되돌렸습니다.').catch(fix); } } }, '처음 메뉴로'), el('button', { type: 'button', class: 'main', onclick: () => own() }, '메뉴 추가')),
+    el('p', { class: 'hint' }, set ? '회원 화면 위쪽에 나오는 순서입니다. 메뉴에 없는 바로가기는 화면 맨 아래에 모입니다.' : '지금은 영역과 바로가기가 저절로 나옵니다. 하나라도 바꾸면 아래에서 정한 메뉴만 나오고, 나머지 바로가기는 화면 맨 아래에 모입니다.'),
+    el('ul', { class: 'items' }, now.map(row)), rest.length > 0 && [el('h3', {}, '메뉴에 없는 것'), el('ul', { class: 'items' }, rest.map((k) => row(k, -1)))]].flat().filter(Boolean);
+}
 function drop(kind, x) {
   const k = KINDS[kind];
   if (!confirm(`'${k.title(x)}'을(를) 삭제할까요?`)) return;
@@ -116,8 +192,9 @@ function drop(kind, x) {
 function layout() {
   const row = (s, i) => {
     const set = (fn) => { lock(); save(change((n) => fn(n.sections, i)), '저장했습니다.').catch(fix); };
-    const name = el('input', { value: s.title || SECTIONS[s.id], maxlength: 20, 'aria-label': `${SECTIONS[s.id]} 이름`, onchange: () => set((l) => { l[i].title = name.value.trim() === SECTIONS[s.id] ? '' : name.value.trim(); }) });
-    return el('li', { class: s.hidden && 'off' }, el('div', { class: 'what' }, name), el('div', { class: 'row' },
+    const first = partName(g.id, { ...d, sections: [] }, s.id), name = el('input', { value: s.title || first, maxlength: 20, 'aria-label': `${first} 이름`, onchange: () => set((l) => { l[i].title = name.value.trim() === first ? '' : name.value.trim(); }) });
+    const note = { photos: '앨범(사진) 영역', map: '지도', links: menuOf(g.id, d) ? '상단 메뉴에 없는 바로가기. 늘 맨 아래에 나옵니다' : '화면 위쪽에 나옵니다' }[s.id];
+    return el('li', { class: s.hidden && 'off' }, el('div', { class: 'what' }, name, note && el('small', {}, note)), el('div', { class: 'row' },
       el('button', { type: 'button', disabled: i === 0, 'aria-label': '위로', onclick: () => set((l) => l.splice(i - 1, 0, l.splice(i, 1)[0])) }, '↑'), el('button', { type: 'button', disabled: i === d.sections.length - 1, 'aria-label': '아래로', onclick: () => set((l) => l.splice(i + 1, 0, l.splice(i, 1)[0])) }, '↓'),
       el('button', { type: 'button', onclick: () => set((l) => { l[i].hidden = !s.hidden; }) }, s.hidden ? '보이기' : '숨기기')));
   };
@@ -232,6 +309,10 @@ function edit(kind, x) {
     for (const f of fields) next[f.key] = f.read(form);
     if (kind === 'schedule' && next.end) { if (!isFull(next.start) || !isFull(next.end)) throw new Error('마지막 날을 적으려면 날짜를 모두 2026-10-09처럼 적어 주세요.'); if (next.end < next.start) throw new Error('마지막 날이 시작하는 날보다 빠릅니다.'); }
     if (kind === 'schedule' && next.due) { if (!isFull(next.due)) throw new Error('참석 답 마감일은 2026-10-09처럼 날짜까지 적어 주세요.'); if (isFull(next.start) && next.due > next.start) throw new Error('참석 답 마감일이 모임 날짜보다 늦습니다.'); }
+    if (kind === 'notices') {
+      for (const [k, label] of [['from', '보이기 시작할 날'], ['until', '마지막으로 보일 날']]) if (next[k] && !isFull(next[k])) throw new Error(`${label}은 2027-01-09처럼 날짜까지 적어 주세요.`);
+      if (next.from && next.until && next.until < next.from) throw new Error('마지막으로 보일 날이 시작할 날보다 빠릅니다.');
+    }
     if (kind === 'cover' && next.since && !isFull(next.since)) throw new Error('모임을 시작한 날은 2005-02-20처럼 적어 주세요.');
     const picked = fields.filter((f) => f.file?.());
     if (picked.length) { const { ids } = await uploadPhotos(api, picked.map((f) => f.file()), say, kind === 'cover'); picked.forEach((f, i) => { next[f.key] = ids[i]; }); }
@@ -241,7 +322,7 @@ function edit(kind, x) {
     await save(change((n) => { if (kind === 'cover') n.cover = next; else if (x) n[kind] = n[kind].map((y) => (y.id === x.id ? next : y)); else if (ORDERED.has(kind)) n[kind].push(next); else n[kind].unshift(next); }), '저장했습니다. 회원 화면에 바로 나옵니다.');
   });
 }
-const dayNow = () => { const t = today(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
+const dayNow = () => dayKey();
 
 // 사진 여러 장을 같은 날짜, 구분, 주소로 한꺼번에 올립니다.
 function many() {

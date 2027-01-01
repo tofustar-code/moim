@@ -1,5 +1,5 @@
 // 모임 자료의 모양을 한 가지로 맞추고 날짜를 읽습니다. 회원 화면과 관리자 화면이 함께 씁니다.
-import { GROUPS, SECTIONS } from './groups.js?v=25';
+import { GROUPS, SECTIONS } from './groups.js?v=26';
 
 const pad = (n) => String(n).padStart(2, '0');
 // '2026. 10. 9.', '2026-10', '2026' → '2026-10-09', '2026-10', '2026'. 읽을 수 없으면 빈 글자
@@ -36,6 +36,7 @@ export function asking(list) {
 export const silent = (s, rsvp, people) => people.filter((p) => !rsvp.some((r) => r.e === s.id && r.u === p.id));
 export const late = (s, rsvp) => (isFull(s.due) ? rsvp.filter((r) => r.e === s.id && r.at >= asDate(s.due).getTime() + 864e5) : []);
 export const nudge = (title, s, people, url) => [`[${title}] '${s.name}' 참석 여부를 알려 주세요.`, [dayText(s.start), s.place].filter(Boolean).join(', '), isFull(s.due) && `답 마감: ${dayText(s.due)}`, `아직 답하지 않으신 분: ${people.map((p) => p.name).join(', ')}`, url].filter(Boolean).join('\n');
+export const dayKey = (d = today()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 export const newId = () => 'i' + crypto.randomUUID().replace(/-/g, '').slice(0, 16);
 export const newest = (a, b) => (b.date || '').localeCompare(a.date || '');
 
@@ -63,7 +64,27 @@ export function normalize(group, data, images = {}) {
   // 처음 한 번만 새 순서(다음 모임, 공지, 다녀온 곳, 사진, 기록)로 맞춥니다. 그 뒤에는 관리자가 정한 순서를 따릅니다
   if (!(d.tidy >= 2) && ours && group !== 'young') d.sections.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
   d.tidy = 2;
+  d.opt = { ...d.opt }; // 앨범 설정: band(밴드 사진), memory(이맘때 사진), first(처음에 보일 사진 수, 0은 모두)
+  if (Array.isArray(d.menu)) d.menu = d.menu.filter((k) => typeof k === 'string' || (k?.id && k.name)); else delete d.menu;
   return d;
+}
+// ---------- 관리자가 정하는 화면 ----------
+// 숨긴 것, 숨긴 앨범의 사진, 아직 올릴 때가 아니거나 내릴 때가 지난 공지를 뺀 내용. 회원 화면은 이것만 그립니다.
+// 화면에서만 빼는 것이라 비밀로 할 내용은 삭제해야 합니다.
+export const early = (x) => isFull(x.from) && x.from > dayKey(), over = (x) => isFull(x.until) && x.until < dayKey();
+export function visible(d) {
+  const shut = new Set(d.albums.filter((a) => a.hidden).map((a) => a.id)), next = { ...d };
+  for (const k of LISTS) next[k] = d[k].filter((x) => !x.hidden && !early(x) && !over(x));
+  next.photos = next.photos.filter((p) => !shut.has(p.album));
+  return next;
+}
+// 영역의 이름. 관리자가 바꾼 이름이 먼저입니다. 상단 메뉴를 정한 모임의 바로가기는 화면 맨 아래에 모입니다
+export const partName = (group, d, id) => d.sections.find((s) => s.id === id)?.title || (group === 'young' && { photos: '여행 앨범', schedule: '다음 여행' }[id]) || (id === 'links' && menuOf(group, d) ? '함께 쓰는 문서' : SECTIONS[id]);
+// 상단 메뉴. 글자는 영역이나 연결의 이름표, { id, name, url, plain }은 직접 만든 메뉴입니다. null이면 영역과 바로가기를 저절로 보입니다
+export function menuOf(group, d) {
+  if (d.menu) return d.menu;
+  const menu = GROUPS.find((g) => g.id === group)?.menu;
+  return menu ? menu.map((k) => (k.name ? { id: `m-${k.name}`, name: k.name, url: d.links.find((l) => l.name.trim() === k.name)?.url || k.url } : k)) : null;
 }
 // ---------- 밴드와 카페, 주소록 ----------
 const BAND_SITE = /^https?:\/\/([\w-]+\.)*band\.us\//i, CAFE_SITE = /^https?:\/\/([\w-]+\.)*cafe\.(daum|naver)\.(net|com)\//i;

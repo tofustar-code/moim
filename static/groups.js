@@ -1,6 +1,6 @@
 // 처음부터 있던 모임. 새 모임은 관리자 화면의 '모임 추가'로 만들고, 서버에 저장됩니다.
 // blank: 회비 장부가 없으면 관리자 화면의 회비를 처음 열 때 빈 장부를 저절로 만듭니다.
-// menu: 상단 메뉴에 나오는 것과 순서. map, photos, records는 화면 안의 영역, band, cafe, fee, ledger, address는 연결, 이름과 주소를 적은 것은 버튼입니다.
+// menu: 처음 상단 메뉴. 관리자 화면의 '내용 편집 > 상단 메뉴'에서 바꾸면 그것이 먼저입니다. map, photos, records는 화면 안의 영역, band, cafe, fee, ledger, address는 연결, 이름과 주소를 적은 것은 버튼입니다.
 // 메뉴에 없는 바로가기는 화면 맨 아래 '함께 쓰는 문서'에 모입니다.
 export const GROUPS = [
   { id: 'gosamo', name: '고사모', folder: '1. 고사모', fee: true, menu: ['map', 'band', 'cafe', 'fee', 'address'] },
