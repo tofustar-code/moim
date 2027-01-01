@@ -1,5 +1,5 @@
 // 모임 자료의 모양을 한 가지로 맞추고 날짜를 읽습니다. 회원 화면과 관리자 화면이 함께 씁니다.
-import { GROUPS, SECTIONS } from './groups.js?v=24';
+import { GROUPS, SECTIONS } from './groups.js?v=25';
 
 const pad = (n) => String(n).padStart(2, '0');
 // '2026. 10. 9.', '2026-10', '2026' → '2026-10-09', '2026-10', '2026'. 읽을 수 없으면 빈 글자
@@ -52,13 +52,34 @@ export function normalize(group, data, images = {}) {
   if (group === 'young') d.cover.title = d.cover.title?.replace(/富\s*(?:Ⅱ|II)$/, '富'); // 예전 이름으로 저장된 자료도 새 이름으로 보입니다
   for (const k of LISTS) d[k] = (Array.isArray(d[k]) ? d[k] : []).map((x, i) => ({ ...x, id: x.id || `${k[0]}${i}` }));
   if (!d.tidy && (group === 'gosamo' || group === 'sarang')) d.links = d.links.filter((l) => l.name !== '일지'); // 예전 구글 문서 '일지' 버튼은 뺍니다. 나중에 새로 넣은 것은 그대로 둡니다
-  d.tidy = 1;
   d.links = d.links.map((l) => (l.name === '회비' && /잔액/.test(l.note || '') ? { ...l, note: '' } : l));
   if (FEE_GROUPS.includes(group)) d.links = sortLinks(d.links);
   const had = Array.isArray(d.sections) ? d.sections.filter((s) => SECTIONS[s.id]) : [];
-  d.sections = [...had, ...Object.keys(SECTIONS).filter((id) => !had.some((s) => s.id === id)).map((id) => ({ id }))];
+  const order = Object.keys(SECTIONS), map = had.some((s) => s.id === 'map');
+  d.sections = [...had, ...order.filter((id) => id !== 'map' && !had.some((s) => s.id === id)).map((id) => ({ id }))];
+  // 다녀온 곳은 사진 바로 위에 둡니다. 추가한 모임에서는 숨겨 두고, 관리자가 '보이기'를 누르면 나옵니다
+  const photos = d.sections.findIndex((s) => s.id === 'photos'), ours = GROUPS.some((g) => g.id === group);
+  if (!map) d.sections.splice(photos, 0, { id: 'map', ...(!ours || d.sections[photos].hidden ? { hidden: true } : {}) });
+  // 처음 한 번만 새 순서(다음 모임, 공지, 다녀온 곳, 사진, 기록)로 맞춥니다. 그 뒤에는 관리자가 정한 순서를 따릅니다
+  if (!(d.tidy >= 2) && ours && group !== 'young') d.sections.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  d.tidy = 2;
   return d;
 }
+// ---------- 밴드와 카페, 주소록 ----------
+const BAND_SITE = /^https?:\/\/([\w-]+\.)*band\.us\//i, CAFE_SITE = /^https?:\/\/([\w-]+\.)*cafe\.(daum|naver)\.(net|com)\//i;
+const often = (list) => { const n = {}; list.forEach((x) => { n[x] = (n[x] || 0) + 1; }); return Object.keys(n).sort((a, b) => n[b] - n[a])[0]; };
+const posts = (d, test) => [...d.photos, ...d.records, ...d.schedule].flatMap((x) => [x.url, x.url2]).map((u) => test.exec(u || '')).filter(Boolean);
+const byName = (d, words) => d.links.find((l) => words.includes(l.name.trim()));
+// 바로가기에 넣은 주소를 쓰고, 넣지 않았으면 사진과 기록에 적힌 글 주소에서 밴드와 카페의 첫 화면을 알아냅니다
+export function bandLink(d) {
+  const l = byName(d, ['밴드']) || d.links.find((x) => BAND_SITE.test(x.url || '')) || d.links.find((x) => /밴드/.test(x.name)), no = !l && often(posts(d, /band\.us\/(?:#!\/)?band\/(\d+)/i).map((m) => m[1]));
+  return l || (no ? { name: '밴드', url: `https://band.us/band/${no}` } : null);
+}
+export function cafeLink(d) {
+  const l = byName(d, ['카페']) || d.links.find((x) => CAFE_SITE.test(x.url || '')) || d.links.find((x) => /카페/.test(x.name)), home = !l && often(posts(d, /cafe\.(daum\.net|naver\.com)\/([a-z0-9][\w-]*)/i).map((m) => `${m[1].toLowerCase()}/${m[2]}`));
+  return l || (home ? { name: '카페', url: `https://cafe.${home}` } : null);
+}
+export const addressLink = (d) => byName(d, ['주소록', '연락처']) || d.links.find((l) => /주소록|연락처/.test(l.name)) || null;
 const links = (list) => (list || []).map((l) => ({ name: l.name, note: l.note || '', url: l.url }));
 const OLD = {
   gosamo: (o, img) => ({

@@ -1,9 +1,9 @@
-// 영앤부 여행 지도. 사진과 기록의 제목, 장소에 적힌 지명을 찾아 도장을 찍습니다. 바깥 지도 서비스는 쓰지 않습니다.
-import { esc } from './common.js?v=24';
+// 다녀온 곳 지도. 사진과 기록의 제목, 장소에 적힌 지명을 찾아 도장을 찍습니다. 바깥 지도 서비스는 쓰지 않습니다.
+import { esc } from './common.js?v=25';
 
 // 나라|이름:찾을 말,찾을 말:위도:경도. 찾을 말이 없으면 이름으로 찾습니다
-const PLACES = `한국|서울:서울,대학로,코엑스,잠실,경복궁,남산타워:37.56:126.98;인천:인천,송도,영종도,월미도:37.46:126.65;강화::37.72:126.45;파주:파주,헤이리:37.76:126.78;포천::37.95:127.2;가평:가평,남이섬:37.8:127.48;양평:양평,두물머리:37.49:127.49;수원::37.27:127.01;용인:용인,에버랜드:37.24:127.18;이천::37.27:127.44;여주::37.3:127.64;춘천::37.88:127.73;홍천::37.7:127.89;원주::37.34:127.92;횡성::37.49:127.99;평창:평창,대관령,봉평:37.45:128.45;정선::37.38:128.66;영월::37.18:128.46;태백:태백,황지연못:37.16:128.98;삼척::37.45:129.16;동해시:동해시,묵호:37.52:129.11;강릉:강릉,경포,정동진:37.75:128.88;양양:양양,낙산사:38.07:128.62;속초:속초,설악:38.2:128.58;강원 고성:강원고성,화진포:38.42:128.45;천안:천안,독립기념관,병천:36.81:127.15;아산:아산,신정호,현충사,영인산,탕정,외암,온양:36.79:126.99;당진:당진,왜목마을:36.9:126.63;서산:서산,해미읍성,간월암:36.78:126.45;태안:태안,안면도,만리포,꽃지:36.6:126.32;홍성::36.6:126.66;예산:예산수덕사,수덕사,예당호:36.68:126.84;보령:보령,대천해수욕장,무창포:36.33:126.58;서천::36.08:126.69;부여::36.28:126.91;공주:공주시,공주공산성,공산성,무령왕릉,마곡사,공주여행:36.45:127.12;세종:세종시,세종호수,조치원:36.56:127.27;대전:대전,유성온천:36.35:127.38;논산::36.19:127.1;금산::36.11:127.49;청주:청주,청남대:36.64:127.49;충주::36.99:127.93;제천:제천,청풍호:37.13:128.19;단양::36.98:128.37;보은:보은,속리산:36.49:127.73;괴산::36.81:127.79;전주::35.82:127.15;군산:군산,선유도:35.97:126.74;익산::35.95:126.96;부안:부안,변산:35.68:126.6;고창::35.44:126.7;정읍:정읍,내장산:35.57:126.86;무주:무주,덕유산:35.95:127.66;남원::35.42:127.39;임실::35.61:127.28;담양::35.32:126.99;광주:광주,무등산:35.16:126.85;목포::34.81:126.39;신안:신안군,퍼플섬:34.85:126.1;해남:해남,땅끝마을:34.45:126.55;진도:진도군,진도여행,진도대교:34.48:126.26;완도:완도,청산도:34.32:126.75;강진::34.64:126.77;보성::34.77:127.08;순천::34.95:127.49;여수::34.76:127.66;구례:구례,화엄사:35.2:127.46;하동:하동,화개장터:35.07:127.75;남해:남해군,남해독일마을,남해여행,보리암:34.84:127.89;통영::34.85:128.43;거제:거제,외도보타니아:34.88:128.62;진주:진주시,진주성,진주유등:35.18:128.11;창원:창원,진해:35.2:128.66;합천:합천,해인사:35.6:128.15;밀양::35.5:128.75;부산:부산,해운대,광안리,감천문화마을:35.16:129.06;울산::35.54:129.31;경주:경주,불국사:35.84:129.21;포항:포항,호미곶:36.02:129.36;영덕::36.41:129.37;울진::36.99:129.4;안동:안동,하회마을:36.57:128.73;영주:영주부석사,부석사,소수서원:36.81:128.62;문경::36.59:128.19;청송:청송,주왕산:36.43:129.06;대구:대구시,대구여행,대구팔공산,팔공산:35.87:128.6;울릉도:울릉:37.5:130.87;독도::37.24:131.87;서귀포:서귀포,중문관광:33.25:126.56;제주:제주,한라산,우도:33.48:126.5
-일본|도쿄:도쿄,동경:35.68:139.69;오사카::34.69:135.5;교토::35.01:135.77;홋카이도:홋카이도,북해도,삿포로,오타루,하코다테:43.06:141.35;후쿠오카:후쿠오카,유후인,벳푸:33.59:130.4;오키나와::26.21:127.68;나고야::35.18:136.91;대마도:대마도,쓰시마:34.2:129.29;나가사키::32.75:129.88;일본:일본:35.68:139.69
+const PLACES = `한국|서울:서울,대학로,코엑스,잠실,경복궁,남산타워:37.56:126.98;인천:인천,송도,영종도,월미도:37.46:126.65;강화::37.72:126.45;파주:파주,헤이리:37.76:126.78;포천::37.95:127.2;가평:가평,남이섬:37.8:127.48;양평:양평,두물머리:37.49:127.49;수원::37.27:127.01;용인:용인,에버랜드:37.24:127.18;이천::37.27:127.44;여주::37.3:127.64;춘천::37.88:127.73;홍천::37.7:127.89;인제:인제군,곰배령,인제자작나무숲,내린천:38.07:128.17;원주::37.34:127.92;횡성::37.49:127.99;평창:평창,대관령,봉평:37.45:128.45;정선::37.38:128.66;영월::37.18:128.46;태백:태백,황지연못:37.16:128.98;삼척::37.45:129.16;동해시:동해시,묵호:37.52:129.11;강릉:강릉,경포,정동진:37.75:128.88;양양:양양,낙산사:38.07:128.62;속초:속초,설악:38.2:128.58;강원 고성:강원고성,화진포:38.42:128.45;천안:천안,독립기념관,병천,북면벚꽃:36.81:127.15;아산:아산,신정호,현충사,영인산,탕정,외암,온양,인주장어,인주로또,인주면:36.79:126.99;당진:당진,왜목마을:36.9:126.63;서산:서산,해미읍성,간월암:36.78:126.45;태안:태안,안면도,만리포,꽃지:36.6:126.32;홍성::36.6:126.66;예산:예산수덕사,수덕사,예당호:36.68:126.84;보령:보령,대천해수욕장,무창포:36.33:126.58;서천::36.08:126.69;부여::36.28:126.91;공주:공주시,공주공산성,공산성,무령왕릉,마곡사,공주여행:36.45:127.12;세종:세종시,세종호수,조치원:36.56:127.27;대전:대전,유성온천:36.35:127.38;논산::36.19:127.1;금산::36.11:127.49;청주:청주,청남대:36.64:127.49;충주::36.99:127.93;제천:제천,청풍호:37.13:128.19;단양::36.98:128.37;보은:보은,속리산:36.49:127.73;괴산::36.81:127.79;전주::35.82:127.15;군산:군산,선유도:35.97:126.74;익산::35.95:126.96;부안:부안,변산:35.68:126.6;고창::35.44:126.7;정읍:정읍,내장산:35.57:126.86;무주:무주,덕유산:35.95:127.66;남원::35.42:127.39;임실::35.61:127.28;담양::35.32:126.99;광주:광주,무등산:35.16:126.85;목포::34.81:126.39;신안:신안군,퍼플섬:34.85:126.1;해남:해남,땅끝마을:34.45:126.55;진도:진도군,진도여행,진도대교:34.48:126.26;완도:완도,청산도:34.32:126.75;강진::34.64:126.77;보성::34.77:127.08;순천::34.95:127.49;여수::34.76:127.66;구례:구례,화엄사:35.2:127.46;하동:하동,화개장터:35.07:127.75;남해:남해군,남해독일마을,남해여행,보리암:34.84:127.89;통영::34.85:128.43;거제:거제,외도보타니아:34.88:128.62;진주:진주시,진주성,진주유등:35.18:128.11;창원:창원,진해:35.2:128.66;합천:합천,해인사:35.6:128.15;밀양::35.5:128.75;부산:부산,해운대,광안리,감천문화마을:35.16:129.06;울산::35.54:129.31;경주:경주,불국사:35.84:129.21;포항:포항,호미곶:36.02:129.36;영덕::36.41:129.37;울진::36.99:129.4;안동:안동,하회마을:36.57:128.73;영주:영주부석사,부석사,소수서원:36.81:128.62;문경::36.59:128.19;청송:청송,주왕산:36.43:129.06;대구:대구시,대구여행,대구팔공산,팔공산:35.87:128.6;울릉도:울릉:37.5:130.87;독도::37.24:131.87;서귀포:서귀포,중문관광:33.25:126.56;제주:제주,한라산,우도:33.48:126.5
+일본|도쿄:도쿄,동경:35.68:139.69;오사카::34.69:135.5;교토::35.01:135.77;홋카이도:홋카이도,북해도,삿포로,오타루,하코다테:43.06:141.35;후쿠오카:후쿠오카,유후인,벳푸:33.59:130.4;규슈:규슈,큐슈,가고시마,구마모토:32.79:130.74;오키나와::26.21:127.68;나고야::35.18:136.91;대마도:대마도,쓰시마:34.2:129.29;나가사키::32.75:129.88;일본:일본:35.68:139.69
 중국|베이징:베이징,북경:39.9:116.4;상하이:상하이,상해:31.23:121.47;장가계::29.12:110.48;칭다오:칭다오,청도맥주:36.07:120.38;시안:중국시안,중국서안,시안병마용:34.34:108.94;백두산::42.0:128.06;중국:중국:39.9:116.4
 홍콩|홍콩::22.32:114.17
 마카오|마카오::22.2:113.54
@@ -58,21 +58,32 @@ const PLACES = `한국|서울:서울,대학로,코엑스,잠실,경복궁,남산
   const [land, list] = row.split('|');
   return list.split(';').map((p) => { const [name, words, lat, lon] = p.split(':'); return { name, land, wide: !land || (name === land && list.includes(';')), words: (words || name).split(','), lat: +lat, lon: +lon }; });
 });
-const squeeze = (s) => String(s || '').normalize('NFC').replace(/[\s·,()[\]&]/g, '');
+// 낱말 사이를 붙이되 '카페 루'에서 페루를 찾지 않게, 낱말 가운데에서 시작해 다음 낱말로 넘어가는 것은 세지 않습니다
+function holds(words, w) {
+  const t = words.join(''), starts = new Set();
+  words.reduce((n, x) => { starts.add(n); return n + x.length; }, 0);
+  for (let i = t.indexOf(w); i >= 0; i = t.indexOf(w, i + 1)) if (starts.has(i) || ![...starts].some((s) => s > i && s < i + w.length)) return true;
+  return false;
+}
 // 글에서 곳을 찾습니다. '인천-오스트리아'처럼 떠난 공항은 빼고, 도시를 찾으면 나라 이름은 뺍니다
 export function findPlaces(text) {
-  const t = squeeze(String(text || '').replace(/인천(공항)?\s*(-|→|~|에서|출발)/g, ' ')), got = PLACES.filter((p) => p.words.some((w) => t.includes(w)));
+  const words = String(text || '').normalize('NFC').replace(/인천(공항)?\s*(-|→|~|에서|출발)|\S+\s*특송/g, ' ').split(/[\s·,()[\]&]+/).filter(Boolean), t = words.join(''), got = PLACES.filter((p) => p.words.some((w) => t.includes(w) && holds(words, w)));
   return got.filter((p) => !(p.wide && got.some((q) => q !== p && !q.wide && (q.land === p.land || !p.land))) && !(p.name === '제주' && got.some((q) => q.name === '서귀포')) && !(p.name === '강원 고성' && !/강원|화진포/.test(t)));
 }
-// list: {title, title2, place, date}. 최근에 간 곳이 앞에 옵니다
+// 같은 나들이를 여러 번 적었어도 한 번으로 셉니다. 날짜가 이레 안에 이어지면 한 번, 연도나 월만 적은 것은 그해, 그달의 날짜가 있으면 새로 세지 않습니다
+function visitsOf(days) {
+  const full = [...days].filter((d) => d.length > 9).sort(), months = [...days].filter((d) => d.length === 7 && !full.some((f) => f.startsWith(d))), years = [...days].filter((d) => d.length === 4 && ![...full, ...months].some((f) => f.startsWith(d)));
+  return full.filter((d, i) => !i || Date.parse(d) - Date.parse(full[i - 1]) > 7 * 864e5).length + months.length + years.length;
+}
+// list: {title, title2, place, date, spot}. spot은 관리자가 지도에 찍을 곳을 따로 적은 것입니다. 최근에 간 곳이 앞에 옵니다
 export function stampsOf(list, now) {
   const all = new Map();
   for (const x of list) {
     if (x.date && x.date.slice(0, 10) > now) continue;
-    for (const p of findPlaces(`${x.title || ''} ${x.place || ''} ${x.title2 || ''}`)) { const s = all.get(p.name) || { ...p, items: [], days: new Set() }; s.items.push(x); if (x.date) s.days.add(x.date); all.set(p.name, s); }
+    for (const p of findPlaces(x.spot || `${x.title || ''} ${x.place || ''} ${x.title2 || ''}`)) { const s = all.get(p.name) || { ...p, items: [], days: new Set() }; s.items.push(x); if (x.date) s.days.add(x.date); all.set(p.name, s); }
   }
   const out = [...all.values()].filter((s) => !(s.wide && s.land && [...all.values()].some((q) => q.land === s.land && !q.wide)));
-  for (const s of out) { s.items.sort((a, b) => (b.date || '').localeCompare(a.date || '')); s.last = s.items[0].date || ''; }
+  for (const s of out) { s.items.sort((a, b) => (b.date || '').localeCompare(a.date || '')); s.last = s.items[0].date || ''; s.visits = visitsOf(s.days); }
   return out.sort((a, b) => b.last.localeCompare(a.last));
 }
 
@@ -122,11 +133,12 @@ const VIEWS = { asia: ['아시아', 92, -10, 148, 49], europe: ['유럽', -12, 3
 const inBox = (s, [, w, b, e, n]) => s.lon >= w && s.lon <= e && s.lat >= b && s.lat <= n;
 const inside = (x, y) => LAND.reduce((on, ring) => { for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [a, b] = ring[i], [c, d] = ring[j]; if (b > y !== d > y && x < (c - a) * (y - b) / (d - b) + a) on = !on; } return on; }, false);
 const dotsOf = {};
+const label = (s) => { const n = s.items.filter((x) => x.img || x.src).length, m = s.items.length - n; return `${s.name}, ${[n && `사진 ${n}장`, m && `기록 ${m}개`].filter(Boolean).join(', ')} 보기`; };
 // 이름이 겹치면 다른 쪽에 적고, 자리가 없으면 점만 찍습니다. 이름은 아래 도장에 모두 있습니다
 function marks(list, at, W, H, text, pin = 5) {
   const used = list.map((s) => { const [x, y] = at(s); return [x - pin - 1, y - pin - 1, x + pin + 1, y + pin + 1]; }), hit = (r) => r[0] < 2 || r[2] > W - 2 || r[1] < 2 || r[3] > H - 2 || used.some((u) => r[0] < u[2] && r[2] > u[0] && r[1] < u[3] && r[3] > u[1]);
   return list.map((s) => {
-    const [x, y] = at(s), w = [...s.name].reduce((n, c) => n + (c === ' ' ? .3 : .96), 0) * text, h = text * 1.15, off = pin + 4, say = `${s.name}, 사진 ${s.items.length}장 보기`;
+    const [x, y] = at(s), w = [...s.name].reduce((n, c) => n + (c === ' ' ? .3 : .96), 0) * text, h = text * 1.15, off = pin + 4, say = label(s);
     const spot = [[x + off, y - h / 2, 'start', x + off], [x - off - w, y - h / 2, 'end', x - off], [x - w / 2, y - off - h, 'middle', x], [x - w / 2, y + off, 'middle', x]].find(([l, t]) => !hit([l, t, l + w, t + h]));
     if (spot) used.push([spot[0], spot[1], spot[0] + w, spot[1] + h]);
     return `<g ${s.n < 0 ? 'class="soon"' : `data-stamp="${s.n}" role="button" tabindex="0" aria-label="${esc(say)}"`}><title>${esc(s.name)}</title><circle class="hit" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${pin * 2.8}"/><circle class="pin" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${s.n < 0 ? pin + 1 : pin}"/>${spot ? `<text x="${spot[3].toFixed(1)}" y="${(spot[1] + h * .8).toFixed(1)}" text-anchor="${spot[2]}" font-size="${text}">${esc(s.name)}</text>` : ''}</g>`;
@@ -144,13 +156,13 @@ function globe(view, list) {
 // stamps: stampsOf의 결과. ahead: 다음에 갈 곳. view: 고른 해외 지도
 export function atlas(stamps, ahead, view, all, day) {
   stamps.forEach((s, n) => { s.n = n; });
-  const soon = ahead.filter((p) => !stamps.some((s) => s.name === p.name)).map((p) => ({ ...p, n: -1, items: [] })), every = [...stamps, ...soon], home = every.filter((s) => s.land === '한국'), out = every.filter((s) => s.land !== '한국');
+  const soon = ahead.filter((p) => !stamps.some((s) => s.name === p.name)).map((p) => ({ ...p, n: -1, items: [] })), every = [...stamps, ...soon], home = every.filter((s) => s.land === '한국'), out = every.filter((s) => s.land !== '한국'), inner = home.length || !out.length;
   const tabs = Object.keys(VIEWS).filter((v) => (v === 'world' ? out.some((s) => !inBox(s, VIEWS.asia) && !inBox(s, VIEWS.europe)) || (out.some((s) => inBox(s, VIEWS.asia)) && out.some((s) => inBox(s, VIEWS.europe))) : out.some((s) => inBox(s, VIEWS[v])))), now = tabs.includes(view) ? view : tabs[0];
   const lands = new Set(stamps.map((s) => s.land).filter((x) => x && x !== '한국')).size, inland = stamps.filter((s) => s.land === '한국').length, abroad = stamps.length - inland;
   const sum = [inland && `국내 ${inland}곳`, abroad && `해외 ${abroad}곳${lands ? `(나라와 지역 ${lands})` : ''}`].filter(Boolean).join(', ');
-  return `<p class="text">${stamps.length ? `지금까지 ${sum}에 도장을 찍었습니다.` : '아직 찍은 도장이 없습니다.'} 도장이나 점을 누르면 그곳의 사진이 나옵니다.${soon.length ? ` 빈 동그라미는 다음에 갈 곳(${soon.map((s) => esc(s.name)).join(', ')})입니다.` : ''}</p>
-    <div class="maps${home.length && now ? '' : ' one'}">${home.length ? `<figure><figcaption>국내</figcaption>${korea(home)}</figure>` : ''}${now ? `<figure><figcaption>${tabs.length > 1 ? `<span class="chips" data-chips="atlas" role="group" aria-label="해외 지도 고르기">${tabs.map((v) => `<button type="button" data-value="${v}" aria-pressed="${v === now}">${VIEWS[v][0]}</button>`).join('')}</span>` : VIEWS[now][0]}</figcaption>${globe(now, out.filter((s) => inBox(s, VIEWS[now])))}</figure>` : ''}</div>
-    <ul class="stamps">${(all ? stamps : stamps.slice(0, 18)).map((s) => `<li><button type="button" data-stamp="${s.n}" class="${s.land === '한국' ? 'in' : 'out'}" aria-label="${esc(s.name)}, 사진 ${s.items.length}장 보기"><small>${esc(s.land && s.land !== s.name ? s.land : '해외')}</small><b${s.name.length > 5 ? ' class="long"' : ''}>${esc(s.name)}</b><span>${s.last ? esc(day(s.last).replace(/\(.\)$/, '')) : ''}</span>${s.days.size > 1 ? `<i>${s.days.size}번</i>` : ''}</button></li>`).join('')}</ul>${!all && stamps.length > 18 ? `<button type="button" class="wide" id="all-stamps">도장 ${stamps.length - 18}개 더 보기</button>` : ''}`;
+  return `<p class="text">${stamps.length ? `지금까지 ${sum}에 도장을 찍었습니다.` : '아직 찍은 도장이 없습니다. 사진이나 기록에 지명을 적으면 이 지도에 도장이 찍힙니다.'}${stamps.length ? ' 도장이나 점을 누르면 그곳의 사진과 기록이 나옵니다.' : ''}${soon.length ? ` 빈 동그라미는 다음에 갈 곳(${soon.map((s) => esc(s.name)).join(', ')})입니다.` : ''}</p>
+    <div class="trips${inner && now || !stamps.length ? '' : ' side'}"><div class="maps${inner && now ? '' : ' one'}">${inner ? `<figure><figcaption>국내</figcaption>${korea(home)}</figure>` : ''}${now ? `<figure><figcaption>${tabs.length > 1 ? `<span class="chips" data-chips="atlas" role="group" aria-label="해외 지도 고르기">${tabs.map((v) => `<button type="button" data-value="${v}" aria-pressed="${v === now}">${VIEWS[v][0]}</button>`).join('')}</span>` : VIEWS[now][0]}</figcaption>${globe(now, out.filter((s) => inBox(s, VIEWS[now])))}</figure>` : ''}</div>
+    <div><ul class="stamps">${(all ? stamps : stamps.slice(0, 18)).map((s) => `<li><button type="button" data-stamp="${s.n}" class="${s.land === '한국' ? 'in' : 'out'}" aria-label="${esc(label(s))}"><small>${esc(s.land && s.land !== s.name ? s.land : '해외')}</small><b${s.name.length > 5 ? ' class="long"' : ''}>${esc(s.name)}</b><span>${s.last ? esc(day(s.last).replace(/\(.\)$/, '')) : ''}</span>${s.visits > 1 ? `<i>${s.visits}번</i>` : ''}</button></li>`).join('')}</ul>${!all && stamps.length > 18 ? `<button type="button" class="wide" id="all-stamps">도장 ${stamps.length - 18}개 더 보기</button>` : ''}</div></div>`;
 }
 // 처음 넣을 준비물. 해외와 국내가 다릅니다
 export const kit = (abroad) => [...(abroad ? ['여권과 사본', '항공권', '숙소 예약 확인서', '여행자 보험', '현지 돈과 카드', '유심이나 로밍', '어댑터'] : ['숙소 예약 확인', '차량 점검과 주유', '우산']), '상비약', '충전기와 보조 배터리', '세면도구', '갈아입을 옷', '자외선 차단제', '편한 신발'];

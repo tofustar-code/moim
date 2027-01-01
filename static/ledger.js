@@ -1,6 +1,6 @@
 // 가계부 화면. 관리자가 가계부에서 고른 것만 서버가 보내므로, 받은 것만 그립니다. 고칠 수는 없습니다.
-import { $, el, toast } from './common.js?v=24';
-import { enterLedger } from './member.js?v=24';
+import { $, el, toast } from './common.js?v=25';
+import { enterLedger } from './member.js?v=25';
 
 const KIND = { in: '수입', out: '지출', save: '저축·투자' }, KEYS = ['in', 'out', 'save'], DEBT = { borrow: '빌린 돈', lend: '빌려준 돈', keep: '맡겨둔 돈' };
 const PLACE = { 예금: 0, 적금: 0, 청약: 0, 주식: 1, ISA: 1, 연금저축: 1, IRP: 1, 퇴직연금: 1 }, PART = ['예금', '투자', '기타'];
@@ -39,9 +39,14 @@ function assets() {
       el('tfoot', {}, el('tr', {}, el('th', { scope: 'row' }, '합계'), cell(base), el('td', { class: tone(gain) }, gain ? n(gain) : '-'))))),
     el('p', { class: 'soft' }, `원금과 수익을 더하면 ${w(base + gain)}입니다.${t.day ? ` ${day(t.day)} 금액입니다.` : ''}`));
 }
+// 가계부에서 고른 종류만 옵니다. 여러 종류면 종류마다 나누어 합계를 적습니다. 예전 가계부 서버는 고른 종류를 알려 주지 않습니다
+const owed = () => (data.debts ? Object.keys(DEBT).filter((k) => (data.kinds || Object.keys(DEBT)).includes(k)) : []);
 function debts() {
-  if (!data.debts) return null;
-  return part('debts', '빌린 돈, 빌려준 돈, 맡겨둔 돈', data.debts.length ? el('ul', { class: 'mini' }, data.debts.map((d) => el('li', {}, el('span', {}, d.name, el('small', {}, ` ${[DEBT[d.kind], d.end && `${day(d.end)}까지`, !d.count && '자산 합계에 넣지 않음'].filter(Boolean).join(', ')}`)), el('b', {}, w(d.left))))) : el('p', { class: 'soft' }, '없습니다.'));
+  const kinds = owed();
+  if (!kinds.length) return null;
+  const line = (d) => el('li', {}, el('span', {}, d.name, el('small', {}, ` ${[d.end && `${day(d.end)}까지`, !d.count && '자산 합계에 넣지 않음'].filter(Boolean).join(', ')}`)), el('b', {}, w(d.left)));
+  const one = (k) => { const l = data.debts.filter((d) => d.kind === k); return [el('div', { class: 'side-h' }, el('h3', {}, DEBT[k]), el('strong', {}, w(add(l.map((d) => d.left))))), l.length ? el('ul', { class: 'mini' }, l.map(line)) : el('p', { class: 'soft' }, '없습니다.')]; };
+  return part('debts', kinds.length > 1 ? kinds.map((k) => DEBT[k]).join(', ') : DEBT[kinds[0]], el('div', { class: kinds.length > 1 ? 'two' : null }, kinds.map((k) => el('div', {}, one(k)))));
 }
 async function go(year, select) {
   if (busy) return;
@@ -52,8 +57,8 @@ async function go(year, select) {
 }
 function paint() {
   const parts = [flow(), items(), assets(), debts(), list()].filter(Boolean), main = data.total ?? data.cash;
-  const years = data.years?.length > 1 && el('select', { onchange: (e) => go(+e.target.value, e.target) }, data.years.map((y) => el('option', { value: y, selected: y === data.year }, `${y}년`)));
-  $('#menu').replaceChildren(el('a', { href: './' }, '모임'), ...(parts.length > 1 ? parts.map((p) => el('a', { href: `#${p.id}` }, { flow: '흐름', items: '항목', assets: '자산', debts: '빌린 돈', list: '내역' }[p.id])) : []));
+  const kinds = owed(), years = data.years?.length > 1 && el('select', { onchange: (e) => go(+e.target.value, e.target) }, data.years.map((y) => el('option', { value: y, selected: y === data.year }, `${y}년`)));
+  $('#menu').replaceChildren(el('a', { href: './' }, '모임'), ...(parts.length > 1 ? parts.map((p) => el('a', { href: `#${p.id}` }, { flow: '흐름', items: '항목', assets: '자산', debts: DEBT[kinds[0]], list: '내역' }[p.id])) : []));
   $('main').replaceChildren(el('section', { class: 'cover fee-top' }, el('div', { class: 'wrap' }, el('div', {}, el('h1', {}, '가계부'), main != null && [el('p', {}, data.total != null ? '우리 집 자산' : '남은 현금'), el('p', { class: 'money' }, w(main))], data.total != null && data.cash != null && el('p', {}, `남은 현금 ${w(data.cash)}`)),
     years ? el('div', { class: 'pick' }, el('label', {}, el('span', {}, '보는 해'), years)) : '')), ...(parts.length ? parts.map((p) => p.node) : main != null ? [] : [part('none', '보여 드릴 내용이 없습니다', el('p', {}, '관리자가 보일 항목을 고르면 여기에 나옵니다.')).node]));
 }

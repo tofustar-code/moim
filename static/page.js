@@ -1,18 +1,21 @@
 // 회원 화면. 모든 모임이 이 파일 하나를 함께 쓰고, 내용은 관리자 화면에서 고칩니다.
-import { $, dress, el, esc, link, toast } from './common.js?v=24';
-import { named } from './named.js?v=24';
-import { GROUPS, SECTIONS } from './groups.js?v=24';
-import { WHICH, bandNew, bandPic, enter, photoUrl, sendPack, sendRsvp, watchPhotos } from './member.js?v=24';
-import { FEE_GROUPS, asDate, asking, dayText, isFull, isPast, lastDay, late, newest, nudge, silent, today, posCss, sortLinks } from './model.js?v=24';
+import { $, dialog, dress, el, esc, link, toast } from './common.js?v=25';
+import { named } from './named.js?v=25';
+import { GROUPS, SECTIONS } from './groups.js?v=25';
+import { WHICH, known, bandNew, bandPic, enter, photoUrl, sendPack, sendRsvp, watchPhotos } from './member.js?v=25';
+import { FEE_GROUPS, asDate, asking, dayText, isFull, isPast, lastDay, late, newest, nudge, silent, today, posCss, sortLinks, bandLink as bandOf, cafeLink as cafeOf, addressLink } from './model.js?v=25';
 
 const out = 'target="_blank" rel="noopener noreferrer"', DAY = 864e5, FIRST_PHOTOS = 12, FIRST_YEARS = 4;
 const pic = (id, alt = '', full = false, pos = '') => `<img ${pos ? `data-pos="${esc(pos)}"` : ''} data-photo="${esc(id)}" ${full ? `data-full="${full}"` : ''} alt="${esc(alt)}" decoding="async">`;
 const more = (u, label) => (u ? `<a class="more" href="${link(u)}" ${out}>${label}</a>` : '');
 // 넣은 지 7일이 안 된 글, 바로가기, 사진, 기록에 붙는 new. 예전에 넣은 공지는 적힌 날짜로 봅니다
 const newTag = (day) => { const n = isFull(day) ? Math.round((today() - asDate(day)) / DAY) : -1; return n >= 0 && n < 7 ? ' <em class="tag new">new</em>' : ''; };
-const YOUNG = document.documentElement.dataset.group === 'young'; // 영앤부는 여행 수첩 모양이고 상단에 밴드, 카페, 가계부만 둡니다
-const young = YOUNG ? await import('./atlas.js?v=24') : null; // 여행 지도와 준비물은 영앤부에서만 받습니다
-let data, me, rsvp, preview, fee, ledger, people, band, pack; // pack: 여행 준비물(영앤부), people: 총무에게만 오는 회원 명단, band: 밴드에서 온 사진
+const GROUP = document.documentElement.dataset.group, YOUNG = GROUP === 'young'; // 영앤부는 여행 수첩 모양입니다
+const MENU = GROUPS.find((g) => g.id === GROUP)?.menu; // 상단 메뉴. 추가한 모임에는 없고, 영역과 바로가기를 저절로 보입니다
+// 다녀온 곳 지도. 로그인 화면은 지도를 기다리지 않습니다. 다시 들어온 기기에서는 보관한 파일이라 바로 읽힙니다
+let atlas = null, loading = null;
+const needAtlas = () => (loading ||= import('./atlas.js?v=25').then((m) => { atlas = m; if ($('#map .body')) redraw('map'); }, () => { loading = null; }));
+let data, me, rsvp, preview, fee, ledger, people, band, pack, stamps = []; // pack: 여행 준비물(영앤부), people: 총무에게만 오는 회원 명단, band: 밴드에서 온 사진
 const view = { filter: '', word: '', all: false, kind: '', years: false, atlas: '', stamps: false }; // 골라 보기 상태
 
 // ---------- 표지 ----------
@@ -103,14 +106,14 @@ $('main').addEventListener('submit', (e) => {
   f.item.value = ''; f.item.focus();
 });
 
-// ---------- 여행 지도(영앤부) ----------
-let stamps = [];
+// ---------- 다녀온 곳 ----------
+// 사진, 기록, 지난 일정, 밴드 사진의 제목과 장소에서 지명을 찾습니다. 경조사와 회원 소식은 나들이가 아니므로 뺍니다
+const NEWS = /경조|소식|애사|경사/;
 function map() {
-  if (!YOUNG) return '';
-  const day = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }, next = nextTrip(), list = [...data.photos.filter((p) => p.img), ...(band?.photos || []).map((p) => ({ k: p.k, src: p.u, title: p.title || '', date: p.t ? day(p.t) : '', url: bandLink()?.url || '' }))];
-  stamps = young.stampsOf(list, day(Date.now()));
-  const ahead = next ? young.findPlaces(`${next.name} ${next.place || ''}`) : [];
-  return stamps.length || ahead.length ? young.atlas(stamps, ahead, view.atlas, view.stamps, dayText) : '';
+  if (!atlas) { needAtlas(); return '<p class="text map-wait" role="status">지도를 펼치는 중입니다…</p>'; }
+  const day = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }, next = nextTrip(), now = day(Date.now()), list = [...data.photos.filter((p) => !NEWS.test(p.kind || '')), ...data.records.filter((r) => !NEWS.test(r.kind || '')), ...data.schedule.filter((s) => !s.cancelled && isFull(s.start) && isPast(s)).map((s) => ({ title: s.name, place: s.place, date: s.start, url: s.url, spot: s.spot })), ...(band?.photos || []).map((p) => ({ k: p.k, src: p.u, title: p.title || '', date: p.t ? day(p.t) : '', url: bandLink()?.url || '' }))];
+  stamps = atlas.stampsOf(list, now);
+  return atlas.atlas(stamps, next ? atlas.findPlaces(`${next.name} ${next.place || ''}`) : [], view.atlas, view.stamps, dayText);
 }
 function calendarFile(s) {
   const d = (t) => `${t.getFullYear()}${String(t.getMonth() + 1).padStart(2, '0')}${String(t.getDate()).padStart(2, '0')}`, end = lastDay(s), t = (v) => String(v || '').replace(/([\\,;])/g, '\\$1').replace(/\n/g, '\\n');
@@ -129,10 +132,22 @@ const pages = () => data.pages.map((p) => post(p)).join('');
 // 회비 화면이 있으면 예전 '회비' 문서 버튼 자리에 넣습니다.
 const feePage = () => `fee.html${WHICH}${preview ? '#admin' : ''}`;
 const ledgerPage = () => (preview ? 'gagyebu.html#admin' : 'gagyebu.html');
-const BAND_SITE = /^https?:\/\/([\w-]+\.)*band\.us\//i, CAFE_SITE = /^https?:\/\/([\w-]+\.)*cafe\.(daum|naver)\.(net|com)\//i;
-const bandLink = () => data.links.find((l) => BAND_SITE.test(l.url || '')) || data.links.find((l) => /밴드/.test(l.name)), cafeLink = () => data.links.find((l) => CAFE_SITE.test(l.url || '')) || data.links.find((l) => /카페/.test(l.name));
+const bandLink = () => bandOf(data), cafeLink = () => cafeOf(data);
+// 상단 메뉴 하나하나: 화면 안의 영역이면 at, 다른 화면이면 own, 바깥 주소면 url이 있습니다
+function menuItem(k, parts) {
+  if (k.name) return { url: k.url, ...data.links.find((l) => l.name.trim() === k.name), name: k.name, button: true };
+  if (k === 'band') return bandLink() && { ...bandLink(), name: '밴드' };
+  if (k === 'cafe') return cafeLink() && { ...cafeLink(), name: '카페' };
+  if (k === 'address') return addressLink(data) && { ...addressLink(data), name: '주소록' };
+  if (k === 'fee') return { name: '회비', own: feePage() };
+  if (k === 'ledger') return { name: '가계부', own: ledgerPage() };
+  const part = parts.find(([s]) => s.id === k);
+  return part && { name: nameOf(part[0]), at: k };
+}
+const anchor = (l) => `<a href="${l.at ? `#${l.at}` : l.own || link(l.url)}" ${l.at || l.own ? '' : out}${l.button ? ' class="room"' : ''}><b>${esc(l.name)}${newTag(l.added)}</b></a>`;
+// 상단 메뉴에 나오지 않는 바로가기
+const papers = (menu) => data.links.filter((l) => !menu.some((m) => m.url && m.url === l.url) && !(menu.some((m) => m.own && m.name === l.name.trim())));
 function linkList() {
-  if (YOUNG) return [bandLink() && { ...bandLink(), name: '밴드' }, cafeLink() && { ...cafeLink(), name: '카페' }, { name: '가계부', own: ledgerPage() }].filter(Boolean);
   if (ledger) { // 예전 '가계부' 문서 버튼이 있으면 그 자리에, 없으면 맨 앞에 넣습니다
     const at = data.links.findIndex((l) => l.name.trim() === '가계부'), rest = data.links.filter((l) => l.name.trim() !== '가계부');
     rest.splice(Math.max(0, at), 0, { name: '가계부', own: ledgerPage() });
@@ -145,13 +160,33 @@ function linkList() {
 }
 // 상단 오른쪽에 모읍니다. 두 개까지는 버튼으로 바로 보이고, 셋부터는 '바로가기'를 눌러 펼칩니다.
 function drawGo(section) {
-  const list = section.hidden && !YOUNG ? [] : linkList(), fold = list.length > 2 && !YOUNG, a = (l) => `<a href="${l.own || link(l.url)}" ${l.own ? '' : out}><b>${esc(l.name)}${newTag(l.added)}</b>${l.note && fold ? `<span>${esc(l.note)}</span>` : ''}</a>`;
+  const list = section.hidden ? [] : linkList(), fold = list.length > 2, a = (l) => `<a href="${l.own || link(l.url)}" ${l.own ? '' : out}><b>${esc(l.name)}${newTag(l.added)}</b>${l.note && fold ? `<span>${esc(l.note)}</span>` : ''}</a>`;
   $('#go').hidden = !list.length;
   $('#go').innerHTML = fold ? `<details><summary>${esc(nameOf(section))}${list.map((l) => newTag(l.added)).find(Boolean) || ''}</summary><ul>${list.map((l) => `<li>${a(l)}</li>`).join('')}</ul></details>` : list.map(a).join('');
 }
 const closeGo = (back) => { const d = $('#go details[open]'); if (d) { d.open = false; if (back) $('summary', d).focus(); } };
 document.addEventListener('click', (e) => { if (!e.target.closest('#go summary')) closeGo(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeGo(true); });
+
+// 상단 메뉴로 옮겨 갈 때: 가는 동안 사진이 그려져 자리가 밀리면, 멈춘 뒤에 그 영역의 맨 위로 다시 맞춥니다
+let trip = 0;
+$('#menu').addEventListener('click', (e) => {
+  const a = e.target.closest('a[href^="#"]'), to = a && document.getElementById(a.hash.slice(1));
+  if (!to) return;
+  e.preventDefault();
+  history.replaceState(null, '', a.hash);
+  const my = ++trip, gap = () => to.getBoundingClientRect().top - (parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0), stop = () => { trip++; };
+  for (const k of ['wheel', 'touchstart', 'keydown']) addEventListener(k, stop, { once: true, passive: true });
+  to.scrollIntoView();
+  let last = NaN, calm = 0, left = 60;
+  const check = () => {
+    if (my !== trip || !left--) return;
+    calm = scrollY === last ? calm + 1 : 0; last = scrollY;
+    if (calm >= 2 && (gap() < -4 || (gap() > 4 && scrollY + innerHeight < document.documentElement.scrollHeight - 4))) { scrollBy({ top: gap(), behavior: 'instant' }); calm = 0; }
+    setTimeout(check, 100);
+  };
+  setTimeout(check, 100);
+});
 
 // ---------- 사진 ----------
 let shown = []; // 지금 목록에 있는 사진. 크게 보기에서 앞뒤로 넘길 때 씁니다
@@ -182,7 +217,7 @@ function memory() {
   return `<section class="memory">${pic(p.img, p.title || '', true)}<div><h3>${n}년 전 이맘때</h3><p><b>${esc(p.title || '')}</b>${[dayText(p.date), p.place].filter(Boolean).map((t) => `<br>${esc(t)}`).join('')}</p>${more(p.url, '그날의 글 보기')}</div></section>`;
 }
 function photos() {
-  if (!data.photos.length) return film();
+  if (!data.photos.length) return film() || (MENU ? '<p class="text">아직 올린 사진이 없습니다. 사진을 올리면 여기에 모입니다.</p>' : '');
   const kinds = [...new Set(data.photos.map((p) => p.kind).filter(Boolean))], tools = chips('filter', [['', '전체'], ...kinds.map((k) => [`k:${k}`, k]), ...data.albums.map((a) => [`a:${a.id}`, a.name])], view.filter);
   return `${memory()}${film()}<div class="tools">${tools}${data.photos.length > 8 ? `<input type="search" id="word" placeholder="제목, 장소, 연도" aria-label="사진 검색" value="${esc(view.word)}">` : ''}</div><div id="photo-list">${photoList()}</div>`;
 }
@@ -241,6 +276,16 @@ function zoom(at, shown) {
   show(at);
 }
 
+// 도장을 누르면: 사진만 있으면 바로 크게 보고, 글로 남긴 기록이 있으면 사진과 함께 모아 보입니다
+function visit(s) {
+  const pics = s.items.filter((x) => x.img || x.src), notes = s.items.filter((x) => !x.img && !x.src);
+  if (!notes.length) return zoom(0, pics);
+  const d = dialog(s.name, pics.length ? el('ul', { class: 'film' }, pics.map((p, i) => el('li', {}, el('button', { type: 'button', class: 'pic', 'aria-label': `${p.title || '사진'}, 크게 보기`, onclick: () => zoom(i, pics) }, p.src ? el('img', { src: sized(p.src), alt: '', loading: 'lazy' }) : el('img', { 'data-photo': p.img, alt: '' })), el('b', {}, p.title || ''), p.date && el('small', {}, dayText(p.date))))) : '',
+    el('ul', { class: 'notes' }, notes.map((n) => el('li', {}, el('time', {}, dayText(n.date)), n.url ? el('a', { href: link(n.url), target: '_blank', rel: 'noopener noreferrer' }, n.title) : el('span', {}, n.title)))), el('div', { class: 'm-actions' }, el('button', { type: 'button', class: 'm-main', onclick: () => d.close() }, '닫기')));
+  d.classList.add('visit');
+  watchPhotos(d);
+}
+
 // ---------- 기록 ----------
 function records() {
   if (!data.records.length) return '';
@@ -254,27 +299,29 @@ function records() {
 
 // ---------- 그리기 ----------
 const make = { schedule, notices, photos, records, pages, map };
-const nameOf = (s) => s.title || (YOUNG && { photos: '여행 앨범', schedule: '다음 여행', map: '다녀온 곳' }[s.id] || SECTIONS[s.id]);
+const nameOf = (s) => s.title || (YOUNG && { photos: '여행 앨범', schedule: '다음 여행' }[s.id]) || SECTIONS[s.id];
 function draw(next) {
   if (next) { ({ data, me, rsvp, preview, fee, ledger, people } = next); if (next.band || !band) band = next.band; if (!packJobs) pack = next.pack; }
-  const group = document.documentElement.dataset.group;
-  fee ||= FEE_GROUPS.includes(group);
-  ledger ||= Boolean(GROUPS.find((g) => g.id === group)?.ledger); // 연결하기 전에도 가계부 버튼이 나옵니다
-  const at = data.sections.findIndex((s) => s.id === 'photos'), shownSections = YOUNG ? [...data.sections.slice(0, at), { id: 'map', hidden: data.sections[at].hidden }, ...data.sections.slice(at)] : data.sections; // 지도는 여행 앨범 바로 위에 둡니다
-  const parts = shownSections.filter((s) => !s.hidden && s.id !== 'links').map((s) => [s, make[s.id]()]).filter(([, html]) => html);
+  fee ||= FEE_GROUPS.includes(GROUP);
+  ledger ||= Boolean(GROUPS.find((g) => g.id === GROUP)?.ledger); // 연결하기 전에도 가계부 버튼이 나옵니다
+  const parts = data.sections.filter((s) => !s.hidden && s.id !== 'links').map((s) => [s, make[s.id]()]).filter(([, html]) => html);
   dress(data.cover);
   if (data.cover.title) document.title = data.cover.title;
-  // 영앤부 상단에는 밴드, 카페, 가계부만 둡니다. 다른 바로가기는 맨 아래에 모읍니다
-  $('#menu').hidden = YOUNG;
-  $('#menu').innerHTML = YOUNG ? '' : parts.map(([s]) => `<a href="#${s.id}">${esc(nameOf(s))}</a>`).join('');
-  drawGo(data.sections.find((s) => s.id === 'links') || { id: 'links' });
+  // 상단 메뉴를 정한 모임은 그대로 한 줄에 놓고, 나머지 바로가기는 맨 아래에 모읍니다
+  const links = data.sections.find((s) => s.id === 'links') || { id: 'links' }, menu = MENU?.map((k) => menuItem(k, parts)).filter(Boolean);
+  if (menu) {
+    $('#menu').hidden = YOUNG; $('#go').hidden = !YOUNG;
+    $(YOUNG ? '#go' : '#menu').innerHTML = menu.map(anchor).join('');
+  } else {
+    $('#menu').innerHTML = parts.map(([s]) => `<a href="#${s.id}">${esc(nameOf(s))}</a>`).join('');
+    drawGo(links);
+  }
   $('main').innerHTML = cover() + parts.map(([s, html]) => `<section class="part ${s.id}" id="${s.id}"><div class="wrap"><h2>${esc(nameOf(s))}</h2><div class="body">${html}</div></div></section>`).join('');
   for (const box of ['.brand', '#foot', '.cover h1']) $(box).replaceChildren(...named(data.cover.title || document.title));
   document.querySelectorAll('.cover [data-pos]').forEach((img) => { img.style.objectPosition = posCss(img.dataset.pos); });
-  if (YOUNG) {
-    const rest = data.links.filter((l) => l !== bandLink() && l !== cafeLink() && l.name.trim() !== '가계부');
-    $('#papers')?.remove();
-    if (rest.length && !data.sections.find((s) => s.id === 'links')?.hidden) $('main').insertAdjacentHTML('beforeend', `<section class="papers" id="papers"><div class="wrap"><h2>함께 쓰는 문서</h2><ul>${rest.map((l) => `<li><a href="${link(l.url)}" ${out}>${esc(l.name)}</a></li>`).join('')}</ul></div></section>`);
+  const rest = menu && !links.hidden ? papers(menu) : [];
+  if (rest.length) {
+    $('main').insertAdjacentHTML('beforeend', `<section class="papers" id="papers"><div class="wrap"><h2>함께 쓰는 문서</h2><ul>${rest.map((l) => `<li><a href="${link(l.url)}" ${out}>${esc(l.name)}</a></li>`).join('')}</ul></div></section>`);
   }
   watchPhotos();
   if (band && !preview && !asked) { asked = true; bandNew().then((got) => { if (got) { band = got; if ($('#photos .body')) { redraw('photos'); if ($('#map .body')) redraw('map'); } else draw(); } }); }
@@ -283,14 +330,14 @@ let asked = false; // 밴드의 새 사진은 들어올 때 한 번만 확인합
 const redraw = (id) => { $(`#${id} .body`).innerHTML = make[id](); watchPhotos(); };
 const redrawPhotos = () => { $('#photo-list').innerHTML = photoList(); watchPhotos(); };
 
-$('main').addEventListener('keydown', (e) => { const g = e.target.closest?.('g[data-stamp]'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); zoom(0, stamps[+g.dataset.stamp].items); } });
+$('main').addEventListener('keydown', (e) => { const g = e.target.closest?.('g[data-stamp]'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); visit(stamps[+g.dataset.stamp]); } });
 $('main').addEventListener('click', async (e) => {
   const b = e.target.closest('button,g[data-stamp]');
   if (!b) return;
-  if (b.dataset.stamp) return zoom(0, stamps[+b.dataset.stamp].items);
+  if (b.dataset.stamp) return visit(stamps[+b.dataset.stamp]);
   if (b.id === 'all-stamps') { view.stamps = true; return redraw('map'); }
   if (b.dataset.unpack) { const id = b.dataset.unpack, x = pack.list.find((y) => y.id === id); packDo({ del: id }, (p) => { p.list = p.list.filter((y) => y.id !== id); }); return toast(`${x.item} 지웠습니다.`, '되돌리기', () => packAdd([x])); }
-  if (b.dataset.kit) { const s = nextTrip(), to = young.findPlaces(`${s.name} ${s.place || ''}`), old = b.dataset.kit; return packAdd(old === 'base' ? young.kit(to.some((p) => p.land !== '한국')).map((item) => ({ item })) : packFor(old)); }
+  if (b.dataset.kit) { const s = nextTrip(), to = atlas.findPlaces(`${s.name} ${s.place || ''}`), old = b.dataset.kit; return packAdd(old === 'base' ? atlas.kit(to.some((p) => p.land !== '한국')).map((item) => ({ item })) : packFor(old)); }
   if (b.dataset.zoom) return zoom(+b.dataset.zoom, shown);
   if (b.dataset.film) return zoom(+b.dataset.film, bandShown);
   if (b.dataset.ics) return calendarFile(data.schedule.find((s) => s.id === b.dataset.ics));
@@ -319,4 +366,5 @@ $('main').addEventListener('click', async (e) => {
 let typing;
 $('main').addEventListener('input', (e) => { if (e.target.id === 'word') { clearTimeout(typing); typing = setTimeout(() => { view.word = e.target.value; redrawPhotos(); }, 150); } });
 
+if (MENU && known()) await needAtlas();
 enter(draw);

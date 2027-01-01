@@ -1,13 +1,14 @@
 // 게시물 편집: 영역마다 추가, 수정, 삭제, 순서 바꾸기. 저장하면 회원 화면에 바로 나옵니다.
-import { $, dialog, el, toast } from './common.js?v=24';
-import { ARTS, COLORS, SECTIONS } from './groups.js?v=24';
-import { asDate, asking, dayText, isFull, late, nudge, silent, newId, newest, normalize, posCss, posOf, toDay, today } from './model.js?v=24';
-import { api, pictures, route, savedAt, setState, working } from './admin.js?v=24';
-import { uploadPhotos } from './upload.js?v=24';
+import { $, dialog, el, toast } from './common.js?v=25';
+import { ARTS, COLORS, GROUPS, SECTIONS } from './groups.js?v=25';
+import { asDate, asking, dayText, isFull, late, nudge, silent, addressLink, bandLink, cafeLink, newId, newest, normalize, posCss, posOf, toDay, today } from './model.js?v=25';
+import { api, pictures, route, savedAt, setState, working } from './admin.js?v=25';
+import { uploadPhotos } from './upload.js?v=25';
 
 const POS = { img: 'pos', img2: 'pos2', img3: 'pos3' }; // 표지 사진과 보일 부분
 // 입력 칸: [이름, 제목, 종류, 설명]
 const DAY_HINT = '일이나 월을 모르면 2026-10, 2026처럼 적어도 됩니다.';
+const SPOT = ['spot', '지도에 찍을 곳', 'text', "비우면 제목과 장소에서 지명을 저절로 찾습니다. 다르게 찍혔으면 지명을 적고, 찍지 않으려면 '없음'이라고 적으세요."];
 const KINDS = {
   cover: { name: '표지', one: '표지', fields: [['title', '모임 이름', 'text!'], ['text', '소개 글', 'text'], ['since', '모임을 시작한 날', 'day', '적으면 함께한 날 수가 나옵니다.'], ['img', '표지 사진', 'photo', '가로로 찍은 큰 사진(가로 1600픽셀 이상)이 가장 선명합니다. 카카오톡으로 받은 사진보다 휴대폰에 있는 원본이 좋습니다.'], ['caption', '사진 설명', 'text'], ['img2', '사진 2', 'photo'], ['img3', '사진 3', 'photo'], ['color', '모임 색', 'color', '표지 바탕과 강조에 쓰입니다.'], ['art', '표지 무늬', 'art']] },
   schedule: { name: '일정', one: '일정', fields: [['name', '모임 이름', 'text!'], ['start', '날짜', 'day', '정해지지 않았으면 비우거나 2026-11처럼 월까지만 적으세요.'], ['end', '마지막 날', 'day', '하루 모임이면 비워 두세요.'], ['due', '참석 답 마감일', 'day', '이날까지 답해 달라고 안내합니다. 아직 답하지 않은 회원은 일정 목록과 총무 화면에 나옵니다.'], ['place', '장소', 'text'], ['note', '안내', 'long'], ['url', '공지 주소', 'url'], ['img', '안내 그림', 'photo'], ['cancelled', '취소된 모임', 'check']],
@@ -15,10 +16,10 @@ const KINDS = {
   notices: { name: '공지', one: '공지', fields: [['title', '제목', 'text!'], ['date', '날짜', 'day'], ['body', '내용', 'long'], ['img', '사진', 'photo'], ['url', '관련 주소', 'url'], ['pin', '중요 공지로 맨 위에 두기', 'check']],
     sort: (a, b) => Boolean(b.pin) - Boolean(a.pin) || newest(a, b), title: (x) => x.title, info: (x) => [x.pin && '중요', dayText(x.date)] },
   links: { name: '바로가기', one: '바로가기', fields: [['name', '이름', 'text!'], ['url', '주소', 'url!'], ['note', '짧은 설명', 'text']], title: (x) => x.name, info: (x) => [x.note] },
-  photos: { name: '사진', one: '사진', fields: [['img', '사진', 'photo!'], ['title', '제목', 'text!'], ['date', '날짜', 'day', DAY_HINT], ['place', '장소', 'text'], ['kind', '구분', 'kind', '예: 국내, 해외, 여행. 회원 화면에서 골라 볼 수 있습니다.'], ['album', '앨범', 'album'], ['url', '게시물 주소', 'url', '밴드나 카페 글 주소. 사진을 누르면 이 글이 열립니다.'], ['title2', '두 번째 게시물 제목', 'text'], ['url2', '두 번째 게시물 주소', 'url'], ['big', '크게 보이기', 'check'], ['wide', '가로로 긴 사진(두 칸 차지)', 'check']],
+  photos: { name: '사진', one: '사진', fields: [['img', '사진', 'photo!'], ['title', '제목', 'text!'], ['date', '날짜', 'day', DAY_HINT], ['place', '장소', 'text'], SPOT, ['kind', '구분', 'kind', '예: 국내, 해외, 여행. 회원 화면에서 골라 볼 수 있습니다.'], ['album', '앨범', 'album'], ['url', '게시물 주소', 'url', '밴드나 카페 글 주소. 사진을 누르면 이 글이 열립니다.'], ['title2', '두 번째 게시물 제목', 'text'], ['url2', '두 번째 게시물 주소', 'url'], ['big', '크게 보이기', 'check'], ['wide', '가로로 긴 사진(두 칸 차지)', 'check']],
     sort: newest, title: (x) => x.title || '제목 없는 사진', info: (x, d) => [dayText(x.date), x.place, x.kind, d.albums.find((a) => a.id === x.album)?.name, x.big ? '크게' : x.wide && '가로로 길게'] },
   albums: { name: '앨범', one: '앨범', fields: [['name', '앨범 이름', 'text!'], ['period', '기간', 'text', '예: 2026. 6. 24. ~ 7. 2.'], ['url', '전체 앨범 주소', 'url']], title: (x) => x.name, info: (x, d) => [x.period, `사진 ${d.photos.filter((p) => p.album === x.id).length}장`] },
-  records: { name: '기록', one: '기록', fields: [['title', '내용', 'text!'], ['date', '날짜', 'day!', DAY_HINT], ['kind', '구분', 'kind', '예: 여름, 겨울, 소식'], ['url', '게시물 주소', 'url']], sort: newest, title: (x) => x.title, info: (x) => [dayText(x.date), x.kind] },
+  records: { name: '기록', one: '기록', fields: [['title', '내용', 'text!'], ['date', '날짜', 'day!', DAY_HINT], ['kind', '구분', 'kind', '예: 여름, 겨울, 소식. 소식은 다녀온 곳 지도에서 뺍니다.'], SPOT, ['url', '게시물 주소', 'url']], sort: newest, title: (x) => x.title, info: (x) => [dayText(x.date), x.kind] },
   pages: { name: '모임 안내', one: '안내 글', fields: [['title', '제목', 'text!'], ['body', '내용', 'long'], ['img', '사진', 'photo'], ['url', '관련 주소', 'url']], title: (x) => x.title, info: () => ['회칙, 회비, 모임 소개처럼 오래 두는 글'] },
 };
 const ORDERED = new Set(['links', 'albums', 'pages']); // 관리자가 순서를 정하는 영역
@@ -95,9 +96,14 @@ function listPanel(kind) {
       el('button', { type: 'button', onclick: () => edit(kind, x) }, '수정'), el('button', { type: 'button', class: 'danger', onclick: () => drop(kind, x) }, '삭제')));
   });
   const search = all.length > 10 && el('input', { type: 'search', placeholder: `${k.name} 검색`, 'aria-label': `${k.name} 검색`, value: word, oninput: (e) => { word = e.target.value; room = PAGE; clearTimeout(search.timer); search.timer = setTimeout(() => { refresh(); const s = $('input[type=search]', box); s?.focus(); s?.setSelectionRange(word.length, word.length); }, 200); } });
-  return [el('div', { class: 'head' }, el('h2', {}, k.name), search, kind === 'photos' && el('button', { type: 'button', onclick: many }, '여러 장 올리기'), el('button', { type: 'button', class: 'main', onclick: () => edit(kind) }, `${k.one} 추가`)),
+  return [el('div', { class: 'head' }, el('h2', {}, k.name), search, kind === 'photos' && el('button', { type: 'button', onclick: many }, '여러 장 올리기'), el('button', { type: 'button', class: 'main', onclick: () => edit(kind) }, `${k.one} 추가`)), kind === 'links' && noAddress(),
     items.length ? el('ul', { class: 'items' }, items) : el('p', { class: 'hint' }, key ? '찾는 내용이 없습니다.' : `아직 ${k.name} 내용이 없습니다. 비어 있는 영역은 회원 화면에 나오지 않습니다.`),
     list.length > room && el('button', { type: 'button', class: 'wide', onclick: () => { room += PAGE; refresh(); } }, `${list.length - room}개 더 보기`)].filter(Boolean);
+}
+// 상단 메뉴에 나오기로 했는데 주소가 없는 것
+function noAddress() {
+  const menu = GROUPS.find((x) => x.id === g.id)?.menu || [], none = [['band', '밴드', bandLink], ['cafe', '카페', cafeLink], ['address', '주소록', addressLink]].filter(([k, , find]) => menu.includes(k) && !find(d)).map(([, n]) => n);
+  return none.length ? el('p', { class: 'warn' }, `상단 메뉴의 ${none.join(', ')}에 연결할 주소가 없어 회원 화면에 나오지 않습니다. 바로가기 추가를 눌러 이름을 ${none.map((n) => `'${n}'`).join(', ')}(으)로 적고 주소를 넣어 주세요.`) : null;
 }
 const lock = () => box.querySelectorAll('button').forEach((b) => { b.disabled = true; });
 const fix = (err) => { refresh(); problem(err); };

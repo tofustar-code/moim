@@ -1,14 +1,14 @@
 // 모임 관리: 첫 화면, 회원, 백업. 게시물 편집은 editor.js에 있습니다.
-import { $, EDITION, FILES, ask, dialog, el, toast } from './common.js?v=24';
-import { ARTS, COLORS, GROUPS } from './groups.js?v=24';
-import { photoLoader } from './photos.js?v=24';
-import { contentTab, load } from './editor.js?v=24';
-import { backupTab, saveBackup } from './backup.js?v=24';
-import { blank } from './fee-model.js?v=24';
-import { qrSvg } from './qr.js?v=24';
-import { feeTab } from './admin-fee.js?v=24';
-import { ledgerTab } from './admin-ledger.js?v=24';
-import { almanacTab } from './almanac.js?v=24';
+import { $, EDITION, FILES, ask, dialog, el, toast } from './common.js?v=25';
+import { ARTS, COLORS, GROUPS } from './groups.js?v=25';
+import { photoLoader } from './photos.js?v=25';
+import { contentTab, load } from './editor.js?v=25';
+import { backupTab, saveBackup } from './backup.js?v=25';
+import { blank } from './fee-model.js?v=25';
+import { qrSvg } from './qr.js?v=25';
+import { feeTab } from './admin-fee.js?v=25';
+import { ledgerTab } from './admin-ledger.js?v=25';
+import { almanacTab } from './almanac.js?v=25';
 
 const KEY = 'moim-admin', TABS = [['content', '내용 편집'], ['members', '회원'], ['almanac', '연감'], ['backup', '백업과 복원']];
 let state = null, turn = 0;
@@ -165,8 +165,8 @@ async function bandForm(e) {
     return;
   }
   const row = (g) => {
-    const now = info.links[g.id], pick = el('select', {}, el('option', { value: '' }, '가져오지 않음'), info.bands.map((b) => el('option', { value: b.key, selected: now?.key === b.key }, b.name))), from = el('input', { type: 'date', value: now?.from || '' });
-    const say = el('small', { role: 'status' }, now ? `지금: ${now.name}` : ''), button = el('button', { type: 'button', onclick: async () => {
+    const now = info.links[g.id], plain = (t) => String(t).normalize('NFC').toLowerCase().replace(/[^0-9a-z가-힣]/g, ''), same = !now && info.bands.find((b) => plain(b.name) === plain(g.name)), pick = el('select', {}, el('option', { value: '' }, '가져오지 않음'), info.bands.map((b) => el('option', { value: b.key, selected: (now || same)?.key === b.key }, b.name))), from = el('input', { type: 'date', value: now?.from || '' });
+    const say = el('small', { role: 'status' }, now ? `지금: ${now.name}` : same ? '이름이 같은 밴드를 골라 두었습니다. 저장을 눌러야 연결됩니다.' : ''), button = el('button', { type: 'button', onclick: async () => {
       button.disabled = true; error.hidden = true;
       try { const r = await working(() => api('band/link', { group: g.id, key: pick.value, from: from.value })); info.links = r.links; say.textContent = pick.value ? `연결했습니다. 사진 ${r.count}장이 보입니다.` : '가져오지 않습니다.'; } catch (err) { error.textContent = `${g.name}: ${err.message}`; error.hidden = false; }
       button.disabled = false;
@@ -174,7 +174,7 @@ async function bandForm(e) {
     return el('fieldset', { class: 'm-band' }, el('legend', {}, g.name), el('label', { class: 'm-field' }, el('span', {}, '밴드'), pick), el('label', { class: 'm-field' }, el('span', {}, '이 날짜부터(비우면 최근 사진 모두)'), from), button, say);
   };
   box.append(...known().map(row));
-  const d = dialog('밴드 사진 가져오기', el('p', {}, '고른 밴드의 글에 올린 사진을 최근 것부터 90장까지 보여 줍니다. 밴드에서 지운 사진은 여기에서도 사라집니다. 새 사진은 길어도 한 시간 안에 나옵니다.'), error, box, el('div', { class: 'm-actions' }, el('button', { type: 'button', onclick: close }, '닫기')));
+  const d = dialog('밴드 사진 가져오기', el('p', {}, '고른 밴드의 글에 올린 사진을 최근 것부터 90장까지 보여 줍니다. 글의 첫 줄에 지명이 있으면 다녀온 곳 지도에도 도장이 찍힙니다. 밴드에서 지운 사진은 여기에서도 사라집니다. 새 사진은 길어도 한 시간 안에 나옵니다.'), error, box, el('div', { class: 'm-actions' }, el('button', { type: 'button', onclick: close }, '닫기')));
 }
 function orderForm() {
   const list = known(), box = el('ul', { class: 'items order' }), error = el('p', { class: 'm-error', role: 'alert', hidden: true }), save = el('button', { type: 'button', class: 'm-main' }, '저장');

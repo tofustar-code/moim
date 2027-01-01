@@ -1,14 +1,15 @@
 // 회원 로그인과 사진 불러오기. 모임 내용과 사진은 로그인한 뒤에만 서버에서 받습니다.
-import { $, ask, dialog, el, toast } from './common.js?v=24';
-import { named } from './named.js?v=24';
-import { normalize } from './model.js?v=24';
-import { photoLoader } from './photos.js?v=24';
+import { $, ask, dialog, el, toast } from './common.js?v=25';
+import { named } from './named.js?v=25';
+import { normalize } from './model.js?v=25';
+import { photoLoader } from './photos.js?v=25';
 
 // 관리자 화면에서 추가한 모임은 group/?g=모임번호 주소를 씁니다.
 const OWN = document.documentElement.dataset.group, GROUP = OWN || (/^g[0-9a-f]{8}$/.exec(new URLSearchParams(location.search).get('g')) || [''])[0], KEY = `moim-${GROUP}-token`, BOX = `moim-${GROUP}-pics`, HOME = `moim-${GROUP}-home`, FEE = `moim-${GROUP}-fee2`, LEDGER = `moim-${GROUP}-ledger`, BAND = `moim-${GROUP}-band`;
 for (const s of ['localStorage', 'sessionStorage']) try { window[s].removeItem(`moim-${GROUP}-fee`); } catch { /* 장부 전체를 담아 두던 예전 보관함은 지웁니다 */ }
 export const WHICH = OWN ? '' : `?g=${GROUP}`; // 추가한 모임은 화면을 옮겨 다닐 때 모임 번호를 달고 다닙니다
 const token = () => sessionStorage.getItem(KEY) || localStorage.getItem(KEY) || '';
+export const known = () => Boolean(token()); // 로그인해 둔 기기
 const kept = () => Boolean(localStorage.getItem(KEY)); // 자동 접속 기기에만 사진을 보관합니다
 const api = (action, body) => ask(action, body, { token: token() });
 function forget() {
@@ -172,6 +173,9 @@ function afterwards(home) {
     navigator.serviceWorker?.ready.then((r) => r.active?.postMessage({ warm: next })).catch(() => {});
     if (slow) return;
     if (home.ledger) api('ledger', { year: 0 }).then((got) => got.data && sessionStorage.setItem(LEDGER, JSON.stringify(got))).catch(() => {});
+    // 회비를 처음 누를 때도 바로 열리도록 미리 받습니다. 그 뒤에는 회비 화면이 바뀐 것만 확인합니다
+    if (home.fee && !shelf().getItem(FEE)) api('fee').then((got) => got.data && shelf().setItem(FEE, JSON.stringify(got))).catch(() => {});
+    if (kept()) navigator.storage?.persist?.().catch(() => {}); // 기기의 저장 공간이 모자라도 보관한 것을 먼저 지우지 않게 합니다
     if (kept()) loader.warm([...new Set(Object.values(home.images || {}))].slice(0, 300)).catch(() => {});
   });
 }
