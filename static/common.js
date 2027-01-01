@@ -1,8 +1,12 @@
 // 회원 페이지와 관리자 화면이 함께 쓰는 기능
-import { SERVER } from './config.js?v=21';
+import { SERVER } from './config.js?v=23';
 
 // 조금 오래된 브라우저(2022년 이전)에는 없는 기능을 채웁니다.
 AbortSignal.timeout ??= (ms) => { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; };
+
+// 화면 파일을 기기에 보관해 다시 들어올 때 빨리 엽니다(sw.js). 회원 정보와 글은 여기에 보관하지 않습니다.
+export const FILES = 'moim-files', EDITION = (/\?v=(\w+)/.exec(import.meta.url) || ['', '번호 없음'])[1];
+if (navigator.serviceWorker && window.isSecureContext) addEventListener('load', () => navigator.serviceWorker.register(new URL('../sw.js', import.meta.url).href, { updateViaCache: 'none' }).catch(() => {}));
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 

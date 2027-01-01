@@ -1,16 +1,16 @@
 // 회원 화면. 모든 모임이 이 파일 하나를 함께 쓰고, 내용은 관리자 화면에서 고칩니다.
-import { $, dress, el, esc, link, toast } from './common.js?v=21';
-import { named } from './named.js?v=21';
-import { GROUPS, SECTIONS } from './groups.js?v=21';
-import { WHICH, enter, photoUrl, sendRsvp, watchPhotos } from './member.js?v=21';
-import { FEE_GROUPS, asDate, dayText, isFull, newest, today, posCss, sortLinks } from './model.js?v=21';
+import { $, dress, el, esc, link, toast } from './common.js?v=23';
+import { named } from './named.js?v=23';
+import { GROUPS, SECTIONS } from './groups.js?v=23';
+import { WHICH, enter, photoUrl, sendRsvp, watchPhotos } from './member.js?v=23';
+import { FEE_GROUPS, asDate, asking, dayText, isFull, isPast, lastDay, late, newest, nudge, silent, today, posCss, sortLinks } from './model.js?v=23';
 
 const out = 'target="_blank" rel="noopener noreferrer"', DAY = 864e5, FIRST_PHOTOS = 12, FIRST_YEARS = 4;
 const pic = (id, alt = '', full = false, pos = '') => `<img ${pos ? `data-pos="${esc(pos)}"` : ''} data-photo="${esc(id)}" ${full ? `data-full="${full}"` : ''} alt="${esc(alt)}" decoding="async">`;
 const more = (u, label) => (u ? `<a class="more" href="${link(u)}" ${out}>${label}</a>` : '');
 // 넣은 지 7일이 안 된 글, 바로가기, 사진, 기록에 붙는 new. 예전에 넣은 공지는 적힌 날짜로 봅니다
 const newTag = (day) => { const n = isFull(day) ? Math.round((today() - asDate(day)) / DAY) : -1; return n >= 0 && n < 7 ? ' <em class="tag new">new</em>' : ''; };
-let data, me, rsvp, preview, fee, ledger;
+let data, me, rsvp, preview, fee, ledger, people; // people: 총무에게만 오는 회원 명단
 const view = { filter: '', word: '', all: false, kind: '', years: false }; // 골라 보기 상태
 
 // ---------- 표지 ----------
@@ -27,25 +27,34 @@ function cover() {
 }
 
 // ---------- 다음 모임 ----------
-const lastDay = (s) => asDate(s.end || s.start);
-const isPast = (s) => (isFull(s.start) ? lastDay(s) < today() : s.start ? new Date(asDate(s.start).getFullYear(), s.start.length > 4 ? asDate(s.start).getMonth() + 1 : 12, 1) <= today() : false);
 const span = (s) => dayText(s.start) + (s.end && s.end !== s.start ? ` ~ ${dayText(s.end)}` : '');
+function dueLine(s, mine) {
+  if (!isFull(s.due)) return '';
+  const left = Math.round((asDate(s.due) - today()) / DAY);
+  return `<p class="due${left >= 0 && !mine ? ' call' : ''}">${left < 0 ? `참석 답은 ${dayText(s.due)}까지 받았습니다. 지금 답하거나 바꾸면 총무에게도 알려 주세요.` : `${dayText(s.due)}까지 답해 주세요. ${left ? `${left}일 남았습니다.` : '오늘이 마감입니다.'}`}</p>`;
+}
+// 총무에게만 보이는 부분
+function waiting(s) {
+  if (!people) return '';
+  const left = silent(s, rsvp, people), slow = late(s, rsvp);
+  return `<div class="wait"><b>${left.length ? `아직 답하지 않은 회원 ${left.length}명` : '모든 회원이 답했습니다'}</b>${left.length ? `<p>${left.map((p) => esc(p.name)).join(', ')}</p>` : ''}${slow.length ? `<p>마감 뒤에 답한 회원: ${slow.map((r) => `${esc(r.name)}(${r.yes ? '참석' : '불참'})`).join(', ')}</p>` : ''}<small>총무에게만 보입니다.</small>${left.length ? `<button type="button" class="more" data-nudge="${esc(s.id)}">알림 글 복사</button>` : ''}</div>`;
+}
 function answers(s) {
   const list = rsvp.filter((r) => r.e === s.id), yes = list.filter((r) => r.yes), no = list.length - yes.length, mine = list.find((r) => r.u === me.id);
   const b = (v, t) => `<button type="button" data-event="${esc(s.id)}" data-answer="${v}" aria-pressed="${Boolean(mine) && mine.yes === (v === 'yes')}" ${preview ? 'disabled' : ''}>${t}</button>`;
-  return `<div class="rsvp"><div>${b('yes', '참석')}${b('no', '불참')}</div><p>${yes.length ? `참석 ${yes.length}명: ${yes.map((r) => esc(r.name)).join(', ')}` : '아직 참석을 알린 회원이 없습니다.'}${no ? `<br>불참 ${no}명` : ''}</p></div>`;
+  return `<div class="rsvp">${dueLine(s, mine)}<div>${b('yes', '참석')}${b('no', '불참')}</div><p>${yes.length ? `참석 ${yes.length}명: ${yes.map((r) => esc(r.name)).join(', ')}` : '아직 참석을 알린 회원이 없습니다.'}${no ? `<br>불참 ${no}명` : ''}</p>${waiting(s)}</div>`;
 }
 function schedule() {
   const list = data.schedule.filter((s) => !isPast(s)).sort((a, b) => (a.start || '9').localeCompare(b.start || '9'));
   if (!data.schedule.length) return '';
-  const next = list.find((s) => !s.cancelled && isFull(s.start)), rest = list.filter((s) => s !== next);
+  const next = list.find((s) => !s.cancelled && isFull(s.start)), rest = list.filter((s) => s !== next), ask = asking(data.schedule);
   const left = next && Math.round((asDate(next.start) - today()) / DAY);
   const main = next ? `<div class="next${next.img ? ' has-pic' : ''}"><div>
       <p class="dday">${left > 0 ? `${left}일 남았습니다` : left === 0 ? '오늘입니다' : '지금 진행 중입니다'}</p>
       <h3>${esc(next.name)}</h3><p class="when">${span(next)}${next.place ? `<br>${esc(next.place)}` : ''}</p>${next.note ? `<p class="text">${esc(next.note)}</p>` : ''}
       <p class="acts">${more(next.url, '공지 보기')}<button type="button" class="more" data-ics="${esc(next.id)}">내 달력에 넣기</button></p>${answers(next)}</div>
       ${next.img ? pic(next.img, `${next.name} 안내 그림`, true) : ''}</div>` : '<p class="text">새 일정이 정해지면 알려 드리겠습니다.</p>';
-  return main + (rest.length ? `<ul class="later">${rest.map((s) => `<li${s.cancelled ? ' class="off"' : ''}><b>${esc(s.name)}</b><span>${s.cancelled ? '취소' : span(s) || '날짜 미정'}</span>${s.note ? `<p>${esc(s.note)}</p>` : ''}</li>`).join('')}</ul>` : '');
+  return main + (rest.length ? `<ul class="later">${rest.map((s) => `<li${s.cancelled ? ' class="off"' : ''}><b>${esc(s.name)}</b><span>${s.cancelled ? '취소' : span(s) || '날짜 미정'}</span>${s.note ? `<p>${esc(s.note)}</p>` : ''}${ask.includes(s) ? answers(s) : ''}</li>`).join('')}</ul>` : '');
 }
 function calendarFile(s) {
   const d = (t) => `${t.getFullYear()}${String(t.getMonth() + 1).padStart(2, '0')}${String(t.getDate()).padStart(2, '0')}`, end = lastDay(s), t = (v) => String(v || '').replace(/([\\,;])/g, '\\$1').replace(/\n/g, '\\n');
@@ -157,7 +166,7 @@ function records() {
 const make = { schedule, notices, photos, records, pages };
 const nameOf = (s) => s.title || SECTIONS[s.id];
 function draw(next) {
-  if (next) ({ data, me, rsvp, preview, fee, ledger } = next);
+  if (next) ({ data, me, rsvp, preview, fee, ledger, people } = next);
   const group = document.documentElement.dataset.group;
   fee ||= FEE_GROUPS.includes(group);
   ledger ||= Boolean(GROUPS.find((g) => g.id === group)?.ledger); // 연결하기 전에도 가계부 버튼이 나옵니다
@@ -187,6 +196,11 @@ $('main').addEventListener('click', async (e) => {
     view.filter = b.dataset.value;
     chip.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
     return redrawPhotos();
+  }
+  if (b.dataset.nudge) {
+    const s = data.schedule.find((x) => x.id === b.dataset.nudge), text = nudge(data.cover.title || document.title, s, silent(s, rsvp, people), location.href.split('#')[0]);
+    try { await navigator.clipboard.writeText(text); toast('알림 글을 복사했습니다. 단체방에 붙여 넣으세요.'); } catch { prompt('아래 글을 복사해 주세요.', text); }
+    return;
   }
   if (b.dataset.answer) {
     const answer = b.getAttribute('aria-pressed') === 'true' ? '' : b.dataset.answer; // 한 번 더 누르면 취소

@@ -29,7 +29,7 @@ form.panel .m-field{margin-top:10px}
 .head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}.head h2{margin-right:auto}
 .head input,.items .what>input{min-height:42px;padding:0 12px;border:1px solid #8b9197;border-radius:10px;background:#fff;font:inherit}.items .what>input{width:min(100%,280px)}
 .items li{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:14px 0;border-top:1px solid #e3e5e7}.items .off input{color:#5a6169;text-decoration:line-through}
-.what{flex:1 1 220px}.what b,.what small{display:block}.what small{font-size:15px;color:#5a6169}
+.what .left{color:#a3341f}.what button{margin-top:8px}.what{flex:1 1 220px}.what b,.what small{display:block}.what small{font-size:15px;color:#5a6169}
 .thumb{width:84px;height:63px;object-fit:cover;border-radius:4px;background:#e9eaea}.thumbs{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}.thumbs .thumb{width:180px;height:120px}.thumb.large{display:block;width:100%;height:auto;max-height:240px;object-fit:contain;margin-bottom:8px}
 dl{display:grid;grid-template-columns:110px minmax(0,1fr);gap:8px 16px;padding-top:12px;border-top:1px solid #e3e5e7}dt{color:#5a6169}
 .wide{width:100%;margin-top:12px}
@@ -64,3 +64,10 @@ dl{display:grid;grid-template-columns:110px minmax(0,1fr);gap:8px 16px;padding-t
 @media(max-width:640px){.b-cover div,.b-part{padding:28px 20px}.b-cover h2{font-size:38px}.b-tables{grid-template-columns:1fr}.b-photos{gap:16px 12px}.tabs{gap:20px}}
 @media print{body:has(.book):not(:has(.guide-print)) :is(#app header,.title,.tabs,.book-set,.m-toast){display:none!important}body:has(.book) :is(.wrap,#view){width:100%;margin:0;padding:0}.book-box{margin:0}.book{max-width:none;box-shadow:none}
 .b-cover{height:276mm;aspect-ratio:auto;break-after:page;print-color-adjust:exact;-webkit-print-color-adjust:exact}.b-part{padding:6mm 4mm;break-after:page}.b-part:last-child{break-after:auto}.b-part h3{break-after:avoid}.b-months section,.b-photos figure,.b-tables table{break-inside:avoid}.b-photos{gap:6mm}.b-photos .skip,.b-part.empty{display:none}.b-photos img{height:66mm;aspect-ratio:auto}}
+
+/* 회원 한꺼번에 관리 */
+.bulk select,.bulk input[type=search]{min-height:42px;padding:0 12px;border:1px solid #8b9197;border-radius:10px;background:#fff;font:inherit}
+.picked{position:sticky;top:8px;z-index:3;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:12px;padding:10px 14px;border-radius:12px;background:#234b43;color:#fff}.picked .row{margin:0;flex:1}#view .picked .plain{border-color:transparent;background:none;color:#fff;text-decoration:underline;text-underline-offset:4px}
+.ok,.bad{flex:none;padding:1px 10px;border-radius:6px;background:#e3efe8;color:#1f5540;font-size:15px;font-weight:600}.bad{background:#fbe9e7;color:#a32020}
+.pins .edit{width:70%}.pins .edit input{width:100%;min-height:44px;padding:0 12px;border:1px solid #8b9197;border-radius:10px;background:#fff;font:inherit}
+@media(max-width:640px){#app header .wrap{gap:6px}#app header button{padding-inline:9px;font-size:15px}#app .brand{font-size:17px;white-space:nowrap}.picked .row{flex:1 0 100%;order:3}}

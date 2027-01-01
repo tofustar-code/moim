@@ -1,8 +1,8 @@
 // 회원 로그인과 사진 불러오기. 모임 내용과 사진은 로그인한 뒤에만 서버에서 받습니다.
-import { $, ask, dialog, el, toast } from './common.js?v=21';
-import { named } from './named.js?v=21';
-import { normalize } from './model.js?v=21';
-import { photoLoader } from './photos.js?v=21';
+import { $, ask, dialog, el, toast } from './common.js?v=23';
+import { named } from './named.js?v=23';
+import { normalize } from './model.js?v=23';
+import { photoLoader } from './photos.js?v=23';
 
 // 관리자 화면에서 추가한 모임은 group/?g=모임번호 주소를 씁니다.
 const OWN = document.documentElement.dataset.group, GROUP = OWN || (/^g[0-9a-f]{8}$/.exec(new URLSearchParams(location.search).get('g')) || [''])[0], KEY = `moim-${GROUP}-token`, BOX = `moim-${GROUP}-pics`, HOME = `moim-${GROUP}-home`, FEE = `moim-${GROUP}-fee2`;
@@ -117,7 +117,7 @@ export async function enter(draw) {
   if (!GROUP) { document.body.append(el('p', { class: 'm-wait' }, '주소가 올바르지 않습니다. 모임에서 받은 주소로 들어와 주세요.')); return; }
   const open = (home) => {
     document.body.classList.remove('locked');
-    draw({ data: normalize(GROUP, home.data, home.images), me: home.me, rsvp: home.rsvp || [], fee: Boolean(home.fee), ledger: Boolean(home.ledger), preview });
+    draw({ data: normalize(GROUP, home.data, home.images), me: home.me, rsvp: home.rsvp || [], fee: Boolean(home.fee), ledger: Boolean(home.ledger), people: home.people || null, preview });
   };
   const empty = () => document.body.append(el('p', { class: 'm-wait' }, '아직 올린 내용이 없습니다. 관리자에게 알려 주세요.'));
   const note = el('p', { class: 'm-wait', role: 'status' }, '불러오는 중입니다…');
@@ -147,8 +147,8 @@ export async function enter(draw) {
     }
   } else home = await loginForm();
   if (home.same) {
-    const changed = JSON.stringify(home.rsvp) !== JSON.stringify(saved.rsvp) || Boolean(home.fee) !== Boolean(saved.fee) || Boolean(home.ledger) !== Boolean(saved.ledger);
-    home = { ...saved, rsvp: home.rsvp, me: home.me, fee: home.fee, ledger: home.ledger };
+    const changed = JSON.stringify(home.rsvp) !== JSON.stringify(saved.rsvp) || Boolean(home.fee) !== Boolean(saved.fee) || Boolean(home.ledger) !== Boolean(saved.ledger) || JSON.stringify(home.people) !== JSON.stringify(saved.people);
+    home = { ...saved, rsvp: home.rsvp, me: home.me, fee: home.fee, ledger: home.ledger, people: home.people };
     store(home);
     if (changed) open(home);
     return;

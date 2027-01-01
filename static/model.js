@@ -1,5 +1,5 @@
 // 모임 자료의 모양을 한 가지로 맞추고 날짜를 읽습니다. 회원 화면과 관리자 화면이 함께 씁니다.
-import { GROUPS, SECTIONS } from './groups.js?v=21';
+import { GROUPS, SECTIONS } from './groups.js?v=23';
 
 const pad = (n) => String(n).padStart(2, '0');
 // '2026. 10. 9.', '2026-10', '2026' → '2026-10-09', '2026-10', '2026'. 읽을 수 없으면 빈 글자
@@ -24,6 +24,18 @@ export function dayText(s) {
 // 표지에서 보일 부분. '가로 세로'를 백분율로 저장합니다. 예: '50 20'. 없거나 잘못됐으면 가운데
 export const posOf = (v) => { const n = String(v || '').split(' ').map(Number); return n.length === 2 && n.every((x) => x >= 0 && x <= 100) ? n : [50, 50]; };
 export const posCss = (v) => posOf(v).map((x) => `${x}%`).join(' ');
+// ---------- 일정과 참석 답 ----------
+export const lastDay = (s) => asDate(s.end || s.start);
+export const isPast = (s) => (isFull(s.start) ? lastDay(s) < today() : s.start ? new Date(asDate(s.start).getFullYear(), s.start.length > 4 ? asDate(s.start).getMonth() + 1 : 12, 1) <= today() : false);
+// 답을 받는 모임: 날짜가 정해진 가장 가까운 모임과 답 마감일을 적은 모임
+export function asking(list) {
+  const open = list.filter((s) => !s.cancelled && !isPast(s)).sort((a, b) => (a.start || '9').localeCompare(b.start || '9')), next = open.find((s) => isFull(s.start));
+  return open.filter((s) => s === next || isFull(s.due));
+}
+// 아직 답하지 않은 회원과, 마감일이 지난 뒤에 답하거나 바꾼 회원
+export const silent = (s, rsvp, people) => people.filter((p) => !rsvp.some((r) => r.e === s.id && r.u === p.id));
+export const late = (s, rsvp) => (isFull(s.due) ? rsvp.filter((r) => r.e === s.id && r.at >= asDate(s.due).getTime() + 864e5) : []);
+export const nudge = (title, s, people, url) => [`[${title}] '${s.name}' 참석 여부를 알려 주세요.`, [dayText(s.start), s.place].filter(Boolean).join(', '), isFull(s.due) && `답 마감: ${dayText(s.due)}`, `아직 답하지 않으신 분: ${people.map((p) => p.name).join(', ')}`, url].filter(Boolean).join('\n');
 export const newId = () => 'i' + crypto.randomUUID().replace(/-/g, '').slice(0, 16);
 export const newest = (a, b) => (b.date || '').localeCompare(a.date || '');
 

@@ -1,14 +1,14 @@
 // 모임 관리: 첫 화면, 회원, 백업. 게시물 편집은 editor.js에 있습니다.
-import { $, ask, dialog, el, toast } from './common.js?v=21';
-import { ARTS, COLORS, GROUPS } from './groups.js?v=21';
-import { photoLoader } from './photos.js?v=21';
-import { contentTab, load } from './editor.js?v=21';
-import { backupTab, saveBackup } from './backup.js?v=21';
-import { blank } from './fee-model.js?v=21';
-import { qrSvg } from './qr.js?v=21';
-import { feeTab } from './admin-fee.js?v=21';
-import { ledgerTab } from './admin-ledger.js?v=21';
-import { almanacTab } from './almanac.js?v=21';
+import { $, EDITION, FILES, ask, dialog, el, toast } from './common.js?v=23';
+import { ARTS, COLORS, GROUPS } from './groups.js?v=23';
+import { photoLoader } from './photos.js?v=23';
+import { contentTab, load } from './editor.js?v=23';
+import { backupTab, saveBackup } from './backup.js?v=23';
+import { blank } from './fee-model.js?v=23';
+import { qrSvg } from './qr.js?v=23';
+import { feeTab } from './admin-fee.js?v=23';
+import { ledgerTab } from './admin-ledger.js?v=23';
+import { almanacTab } from './almanac.js?v=23';
 
 const KEY = 'moim-admin', TABS = [['content', '내용 편집'], ['members', '회원'], ['almanac', '연감'], ['backup', '백업과 복원']];
 let state = null, turn = 0;
@@ -79,7 +79,7 @@ export async function route() {
   const info = state.groups.find((x) => x.id === g.id);
   if (!info) return body.replaceChildren(oldServer());
   try {
-    const parts = await (tab === 'members' ? membersTab(g, info) : tab === 'fee' && g.fee ? feeTab(g, info) : tab === 'ledger' && g.ledger ? ledgerTab(g, info, state.version >= 7, setState) : tab === 'backup' ? backupTab(g) : tab === 'almanac' ? almanacTab(g) : contentTab(g));
+    const parts = await (tab === 'members' ? membersTab(g, info) : tab === 'fee' && g.fee ? feeTab(g, info) : tab === 'ledger' && g.ledger ? ledgerTab(g, info, state.version >= 7, setState) : tab === 'backup' ? backupTab(g) : tab === 'almanac' ? almanacTab(g) : contentTab(g, info.users.filter((u) => u.active).map((u) => ({ id: u.id, name: u.name })), new URL(pageOf(g), location.href).href));
     if (my === turn) body.replaceChildren(...[parts].flat());
   } catch (e) { if (my === turn) body.replaceChildren(el('p', { class: 'm-error', role: 'alert' }, e.message)); }
 }
@@ -89,7 +89,7 @@ const oldServer = () => el('p', { class: 'warn' }, '구글 서버 코드가 예�
 function home() {
   const go = (href, label, props = {}) => el('a', { class: 'btn', href, ...props }, label);
   const now = state.version >= 7;
-  $('#view').replaceChildren(el('div', { class: 'title' }, el('h1', {}, '모임 고르기'), el('div', { class: 'row' }, now && el('button', { type: 'button', onclick: orderForm }, '순서 바꾸기'), now && el('button', { type: 'button', onclick: backupAll }, '모든 모임 백업'), state.version >= 9 && el('button', { type: 'button', class: 'main', onclick: newGroup }, '모임 추가'))), ...(state.version >= 9 ? [] : [oldServer()]), state.move ? movePanel() : '', finder(), todo(), el('ul', { class: 'groups' }, known().map((g) => {
+  $('#view').replaceChildren(el('div', { class: 'title' }, el('h1', {}, '모임 고르기'), el('div', { class: 'row' }, now && el('button', { type: 'button', onclick: orderForm }, '순서 바꾸기'), now && el('button', { type: 'button', onclick: backupAll }, '모든 모임 백업'), state.version >= 9 && el('button', { type: 'button', class: 'main', onclick: newGroup }, '모임 추가'))), ...(state.version >= 11 ? [] : [oldServer()]), state.move ? movePanel() : '', finder(), todo(), el('ul', { class: 'groups' }, known().map((g) => {
     const s = infoOf(g) || { users: [] };
     return el('li', {}, el('h2', {}, g.name),
       el('p', {}, s.at ? `회원 ${s.users.length}명, 사진 ${s.photos}장` : '아직 올린 내용이 없습니다. 백업과 복원에서 폴더를 가져오거나 바로 만들어 보세요.', s.at && el('br'), s.at && `${when(s.at)}에 고침`),
@@ -265,46 +265,113 @@ function membersTab(g, info) {
     button.disabled = true;
     try { const r = await working(() => api('add', { group: g.id, names: form.names.value.split('\n') })); redo(r.state); pins(g, r.issued); } catch (err) { toast(err.message); button.disabled = false; }
   } }, el('h2', {}, '회원 등록'), el('label', { class: 'm-field' }, el('span', {}, '성명을 한 줄에 한 명씩 적어 주세요.'), el('textarea', { name: 'names', rows: 3, required: true })), el('button', { class: 'main' }, '등록하고 임시 PIN 받기'));
-  // 여러 회원을 골라 PIN을 한꺼번에 새로 발급합니다. 중지한 회원은 고를 수 없습니다.
-  const boxes = new Map(info.users.map((u) => [u.id, el('input', { type: 'checkbox', disabled: !u.active, 'aria-label': `${u.name} 고르기`, onchange: () => count() })]));
-  const chosen = () => info.users.filter((u) => boxes.get(u.id).checked), able = info.users.filter((u) => u.active), fresh = able.filter((u) => u.waiting || u.expired);
-  const pickOnly = (test) => { info.users.forEach((u) => { boxes.get(u.id).checked = u.active && test(u); }); count(); };
-  const go = el('button', { type: 'button', class: 'main', onclick: () => reissue(g, chosen()) }), all = el('button', { type: 'button', onclick: () => { const full = chosen().length === able.length; pickOnly(() => !full); } });
-  const count = () => { const k = chosen().length; go.textContent = k ? `${k}명 PIN 재발급` : 'PIN 재발급'; go.disabled = !k; all.textContent = k && k === able.length ? '모두 풀기' : '모두 고르기'; };
-  count();
-  const bar = able.length ? el('div', { class: 'bulk' }, el('p', { class: 'hint' }, '회원을 골라 PIN을 한꺼번에 재발급하고, 가입 안내를 출력하거나 복사합니다.'), el('div', { class: 'row' }, all, fresh.length > 0 && fresh.length < able.length && el('button', { type: 'button', onclick: () => pickOnly((u) => fresh.includes(u)) }, `아직 로그인하지 않은 ${fresh.length}명 고르기`), go)) : '';
+  // 여러 회원을 골라 한꺼번에 처리합니다. 거르거나 찾아도 이미 고른 회원은 그대로 남습니다.
+  const long = (u) => u.active && !u.waiting && Date.now() - u.lastLogin > 180 * 864e5;
+  const KINDS = [['', '모든 회원', () => true], ['on', '사용 중', (u) => u.active && !u.waiting], ['wait', '첫 로그인 전', (u) => u.active && u.waiting && !u.expired], ['late', '임시 PIN 기간 지남', (u) => u.active && u.expired], ['lock', '잠김', (u) => u.locked], ['long', '6개월 넘게 안 들어옴', long], ['off', '중지됨', (u) => !u.active]].filter(([v, , test]) => !v || info.users.some(test));
+  const boxes = new Map(info.users.map((u) => [u.id, el('input', { type: 'checkbox', 'aria-label': `${u.name} 고르기`, onchange: () => count() })])), lines = new Map();
+  const chosen = () => info.users.filter((u) => boxes.get(u.id).checked), seen = () => info.users.filter((u) => !lines.get(u.id).hidden);
+  const kind = el('select', { 'aria-label': '상태', onchange: () => sift() }, KINDS.map(([v, t, test]) => el('option', { value: v }, `${t} ${info.users.filter(test).length}`))), word = el('input', { type: 'search', placeholder: '이름 찾기', 'aria-label': '이름 찾기', autocomplete: 'off', oninput: () => sift() });
+  const sift = () => { const test = KINDS.find(([v]) => v === kind.value)[2], w = word.value.replace(/\s/g, ''); info.users.forEach((u) => { lines.get(u.id).hidden = !test(u) || !u.name.replace(/\s/g, '').includes(w); }); count(); };
+  const all = el('button', { type: 'button', onclick: () => { const list = seen(), full = list.every((u) => boxes.get(u.id).checked); list.forEach((u) => { boxes.get(u.id).checked = !full; }); count(); } });
+  const WORK = [
+    ['PIN 재발급', (u) => u.active, (list) => reissue(g, list)],
+    ['이름 고치기', () => state.version >= 10, (list) => renameForm(g, list)],
+    ['잠금 해제', (u) => u.locked, (list) => together(g, list, 'unlock', '잠금 해제')],
+    ['기기 로그아웃', (u) => u.devices > 0, (list) => together(g, list, 'logout', '기기 로그아웃', '자동 접속이 풀리고 다시 로그인해야 합니다.')],
+    ['중지', (u) => u.active, (list) => together(g, list, 'suspend', '중지', '회원 화면에 들어올 수 없습니다. 언제든 다시 사용으로 되돌릴 수 있습니다.')],
+    ['다시 사용', (u) => !u.active, (list) => together(g, list, 'activate', '다시 사용')],
+    ['삭제', () => true, (list) => together(g, list, 'delete', '삭제', '되돌릴 수 없습니다. 잠시 막으려면 중지를 쓰세요. 회비 장부에 적힌 내역은 그대로 남습니다.', true)],
+  ];
+  const acts = el('div', { class: 'row' }), picked = el('b'), bulk = el('div', { class: 'picked', hidden: true }, picked, acts, el('button', { type: 'button', class: 'plain', onclick: () => { boxes.forEach((b) => { b.checked = false; }); count(); } }, '고른 것 풀기'));
+  const count = () => {
+    const list = chosen(), now = seen(), away = list.filter((u) => !now.includes(u)).length;
+    bulk.hidden = !list.length;
+    picked.textContent = `${list.length}명 고름${away ? ` (안 보이는 ${away}명 포함)` : ''}`;
+    acts.replaceChildren(...WORK.map(([label, can, run]) => { const ok = list.filter(can); return ok.length ? el('button', { type: 'button', class: label === '삭제' ? 'danger' : '', onclick: () => run(ok) }, ok.length < list.length ? `${label} ${ok.length}명` : label) : ''; }));
+    all.textContent = now.length && now.every((u) => boxes.get(u.id).checked) ? '모두 풀기' : '모두 고르기';
+  };
+  const bar = info.users.length ? el('div', { class: 'bulk' }, el('p', { class: 'hint' }, '회원을 고르면 여러 명을 한꺼번에 처리할 수 있습니다.'), el('div', { class: 'row' }, all, KINDS.length > 2 && kind, info.users.length > 8 && word, el('button', { type: 'button', onclick: () => saveList(g, info.users) }, '명단 저장(엑셀)')), bulk) : '';
   const list = el('ul', { class: 'items' }, info.users.map((u) => {
-    const act = (label, action, question) => el('button', { type: 'button', onclick: async (e) => {
-      if (question && !confirm(question)) return;
-      e.target.disabled = true;
-      try { const r = await working(() => api('user', { id: u.id, action })); redo(r.state); if (r.issued.length) pins(g, r.issued); else toast('처리했습니다.'); } catch (err) { toast(err.message); e.target.disabled = false; }
-    } }, label);
-    const text = [!u.active ? '중지됨' : u.expired ? '임시 PIN 기간 지남' : u.waiting ? '첫 로그인 전' : '사용 중', u.locked && '잠김', u.lastLogin && `마지막 로그인 ${when(u.lastLogin)}`, u.devices && `접속 기기 ${u.devices}대`];
-    return el('li', {}, el('label', { class: 'what choose' }, boxes.get(u.id), el('span', {}, el('b', {}, u.name), el('small', {}, text.filter(Boolean).join(', ')))), el('div', { class: 'row' },
-      u.locked && act('잠금 해제', 'unlock'), act('PIN 새로 발급', 'reset', `${u.name} 님의 PIN을 새로 발급할까요? 쓰던 PIN과 자동 접속은 해제됩니다.`),
-      u.devices > 0 && act('기기 로그아웃', 'logout'), u.active ? act('중지', 'suspend', `${u.name} 님의 접속을 막을까요?`) : act('다시 사용', 'activate'),
-      act('삭제', 'delete', `${u.name} 님을 삭제할까요? 되돌릴 수 없습니다.`)));
+    const text = [statusOf(u), u.lastLogin && `마지막 로그인 ${when(u.lastLogin)}`, u.devices && `접속 기기 ${u.devices}대`];
+    const line = el('li', {}, el('label', { class: 'what choose' }, boxes.get(u.id), el('span', {}, el('b', {}, u.name), el('small', {}, text.filter(Boolean).join(', ')))),
+      el('div', { class: 'row' }, u.locked && el('button', { type: 'button', onclick: () => together(g, [u], 'unlock', '잠금 해제') }, '잠금 해제'), u.active ? el('button', { type: 'button', onclick: () => reissue(g, [u]) }, 'PIN 재발급') : el('button', { type: 'button', onclick: () => together(g, [u], 'activate', '다시 사용') }, '다시 사용')));
+    lines.set(u.id, line);
+    return line;
   }));
+  count();
   return [form, el('section', { class: 'panel' }, el('h2', {}, `회원 ${info.users.length}명`), bar, info.users.length ? list : el('p', { class: 'hint' }, '등록한 회원이 없습니다.'))];
 }
-// 한 명씩 차례로 발급합니다. 도중에 끊겨도 이미 발급한 PIN은 꼭 보여 줍니다.
-async function reissue(g, users) {
-  const using = users.filter((u) => !u.waiting && !u.expired).length;
-  if (!confirm(`${users.map((u) => u.name).join(', ')}\n\n${users.length}명의 PIN을 새로 발급할까요?${using ? ` 지금 사용 중인 ${using}명은 쓰던 PIN과 자동 접속이 해제됩니다.` : ''}`)) return;
-  const say = el('p', { role: 'status' }), wait = dialog('PIN 재발급', say, el('p', { class: 'hint' }, '끝날 때까지 이 화면을 닫지 마세요.')), issued = [], bad = [], keep = (e) => e.preventDefault();
+// 묻는 창. word가 있으면 그 낱말을 적어야 누를 수 있습니다.
+function sure(title, text, label, word) {
+  return new Promise((done) => {
+    const go = el('button', { class: 'm-main', disabled: Boolean(word) }, label), input = word && el('input', { autocomplete: 'off', oninput: () => { go.disabled = input.value.trim() !== word; } });
+    let ok = false;
+    const d = dialog(title, el('form', { onsubmit: (e) => { e.preventDefault(); ok = true; d.close(); } }, el('p', {}, text), word ? el('label', { class: 'm-field' }, el('span', {}, `계속하려면 '${word}'라고 적어 주세요`), input) : '', el('div', { class: 'm-actions' }, el('button', { type: 'button', onclick: () => d.close() }, '취소'), go)));
+    d.addEventListener('close', () => done(ok));
+  });
+}
+// 서버가 새 판이면 20명씩 한 번에, 예전 판이면 한 명씩 보냅니다. 도중에 끊겨도 끝난 것은 돌려줍니다.
+async function send(title, users, action, more = {}) {
+  const say = el('p', { role: 'status' }), wait = dialog(title, say, el('p', { class: 'hint' }, '끝날 때까지 이 화면을 닫지 마세요.')), keep = (e) => e.preventDefault(), size = state.version >= 10 ? 20 : 1, issued = [], bad = [];
+  let why = '', done = 0;
   wait.addEventListener('cancel', keep);
   addEventListener('beforeunload', keep);
   try {
-    for (const [i, u] of users.entries()) {
-      say.textContent = `${i + 1} / ${users.length}명째 발급하는 중입니다.`;
-      try { const r = await working(() => api('user', { id: u.id, action: 'reset' })); setState(r.state); issued.push(...r.issued); } catch (err) {
-        bad.push(u.name);
-        if (err.status === 401) { bad.push(...users.slice(i + 1).map((x) => x.name)); break; }
+    for (let i = 0; i < users.length; i += size) {
+      const part = users.slice(i, i + size);
+      say.textContent = `${users.length}명 가운데 ${Math.min(i + size, users.length)}명째 처리하는 중입니다.`;
+      try { const r = await working(() => (size > 1 ? api('users', { ids: part.map((u) => u.id), action, ...more }) : api('user', { id: part[0].id, action }))); setState(r.state); issued.push(...r.issued); done += part.length; } catch (err) {
+        why = err.message;
+        bad.push(...part.map((u) => u.name));
+        if (err.status === 401 || err.status === 0) { bad.push(...users.slice(i + size).map((u) => u.name)); break; }
       }
     }
+    if (bad.length && sessionStorage.getItem(KEY)) try { setState(await api('state')); } catch { /* 다음에 다시 받습니다 */ }
   } finally { removeEventListener('beforeunload', keep); wait.close(); }
   if (sessionStorage.getItem(KEY)) route();
-  if (issued.length) pins(g, issued, bad); else toast('PIN을 발급하지 못했습니다. 잠시 뒤 다시 해 주세요.');
+  return { issued, bad, done, why };
+}
+async function together(g, users, action, label, text = '', strict = false) {
+  const names = users.slice(0, 8).map((u) => u.name).join(', ') + (users.length > 8 ? ` 외 ${users.length - 8}명` : '');
+  if (!await sure(`${users.length}명 ${label}`, `${names}. ${text}`, label, strict ? '삭제' : '')) return;
+  const r = await send(label, users, action);
+  if (!r.bad.length) return toast(`${r.done}명을 처리했습니다.`);
+  const d = dialog(label, el('p', {}, `${r.done}명을 처리했습니다. ${r.why}`), el('p', { class: 'warn' }, `처리하지 못했거나 결과를 받지 못한 회원: ${r.bad.join(', ')}. 목록에서 확인해 주세요.`), el('div', { class: 'm-actions' }, el('button', { type: 'button', class: 'm-main', onclick: () => d.close() }, '확인')));
+}
+async function reissue(g, users) {
+  const using = users.filter((u) => !u.waiting && !u.expired).length;
+  if (!await sure(`${users.length}명 PIN 재발급`, `${users.map((u) => u.name).join(', ')}.${using ? ` 지금 사용 중인 ${using}명은 쓰던 PIN과 자동 접속이 해제됩니다.` : ''}`, '재발급')) return;
+  const { issued, bad, why } = await send('PIN 재발급', users, 'reset');
+  if (issued.length) pins(g, issued, bad); else toast(`PIN을 발급하지 못했습니다. ${why}`);
+}
+// 여러 명의 이름을 한 번에 고칩니다. 엑셀에서 복사한 이름을 첫 칸에 붙여 넣으면 아래로 채웁니다.
+function renameForm(g, users) {
+  const inputs = users.map((u) => { const i = el('input', { maxlength: 30, required: true, autocomplete: 'off', 'aria-label': `${u.name}의 새 이름` }); i.value = u.name; return i; });
+  const error = el('p', { class: 'm-error', role: 'alert', hidden: true }), save = el('button', { class: 'm-main', disabled: true }, '저장');
+  const changed = () => users.filter((u, i) => inputs[i].value.trim() !== u.name), mark = () => { const n = changed().length; save.disabled = !n; save.textContent = n ? `${n}명 저장` : '저장'; };
+  const form = el('form', { oninput: mark, onpaste: (e) => {
+    const text = e.clipboardData.getData('text').replace(/\r/g, '').replace(/\n$/, ''), at = inputs.indexOf(e.target);
+    if (at < 0 || !text.includes('\n')) return;
+    e.preventDefault();
+    text.split('\n').forEach((v, i) => { if (inputs[at + i]) inputs[at + i].value = v.split('\t')[0].trim(); });
+    mark();
+  }, onsubmit: async (e) => {
+    e.preventDefault();
+    const list = changed();
+    save.disabled = true;
+    error.hidden = true;
+    try { const r = await working(() => api('users', { ids: list.map((u) => u.id), action: 'rename', names: Object.fromEntries(list.map((u) => [u.id, inputs[users.indexOf(u)].value])) })); setState(r.state); d.close(); route(); toast(`${list.length}명의 이름을 고쳤습니다.`); } catch (err) { error.textContent = err.message; error.hidden = false; save.disabled = false; }
+  } }, el('p', { class: 'hint' }, '회원은 새 이름으로 로그인합니다. PIN은 그대로이고, 회비 장부의 같은 이름도 함께 바뀝니다.'), el('table', { class: 'pins' }, users.map((u, i) => el('tr', {}, el('td', {}, u.name), el('td', { class: 'edit' }, inputs[i])))), error, el('div', { class: 'm-actions' }, el('button', { type: 'button', onclick: () => d.close() }, '취소'), save));
+  const d = dialog('이름 고치기', form);
+}
+// 엑셀에서 수식으로 바뀌지 않게 앞에 작은따옴표를 붙입니다.
+function saveList(g, users) {
+  const cell = (v) => { const s = String(v ?? ''); return `"${(/^[=+\-@\t]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`; }, day = new Date().toLocaleDateString('sv-SE');
+  const rows = [['성명', '상태', '마지막 로그인', '접속 기기'], ...users.map((u) => [u.name, statusOf(u), u.lastLogin ? when(u.lastLogin) : '', u.devices])];
+  const a = el('a', { href: URL.createObjectURL(new Blob(['\ufeff' + rows.map((r) => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv' })), download: `${g.name} 회원 ${day}.csv` });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  toast('명단을 내려받았습니다. 이름이 들어 있으니 GitHub에 올리지 마세요.');
 }
 const lastDay = () => new Date(Date.now() + 13 * 864e5).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' }); // 임시 PIN은 발급한 때부터 14일이라 하루 여유를 둡니다
 const guide = (g, p) => `[${g.name}] 회원 페이지 안내\n${addressOf(g)}\n성명: ${p.name}\n임시 PIN: ${p.pin}\n${lastDay()}까지 처음 로그인하면서 나만의 PIN을 정해 주세요.`;
@@ -334,6 +401,22 @@ function printGuide(g, list) {
   })));
   print();
 }
+
+// ---------- 사이트 점검 ----------
+$('#check').addEventListener('click', async () => {
+  const list = el('ul', { class: 'items' }), line = (title, text, ok) => list.append(el('li', {}, el('div', { class: 'what' }, el('b', {}, title), el('small', {}, text)), el('span', { class: ok ? 'ok' : 'bad' }, ok ? '정상' : '확인')));
+  const fresh = el('button', { type: 'button', onclick: async () => { try { await caches.delete(FILES); } catch { /* 지원하지 않는 브라우저 */ } location.reload(); } }, '화면 파일 새로 받기');
+  const d = dialog('사이트 점검', list, el('p', { class: 'hint' }, '새 파일을 올린 뒤에도 예전 화면이 나오면 화면 파일을 새로 받으세요. 로그인과 저장한 내용은 그대로입니다.'), el('div', { class: 'm-actions' }, fresh, el('button', { type: 'button', class: 'm-main', onclick: () => d.close() }, '닫기')));
+  const from = Date.now();
+  try { setState(await api('state')); const s = (Date.now() - from) / 1000; line('구글 서버', `${s.toFixed(1)}초 만에 답했습니다.${s > 10 ? ' 구글이 잠시 바쁜 것일 수 있으니 조금 뒤 다시 확인해 주세요.' : ''}`, s <= 10); } catch (err) { if (d.isConnected) line('구글 서버', err.message, false); return; }
+  line('서버 코드', state.version >= 11 ? `${state.version}판` : `${state.version}판입니다. 새 Code.gs를 배포하면 일괄 관리가 빨라지고 총무도 답하지 않은 회원을 볼 수 있습니다.`, state.version >= 11);
+  let n = 0;
+  try { n = (await (await caches.open(FILES)).keys()).length; } catch { /* 지원하지 않는 브라우저 */ }
+  line('화면 파일', `${EDITION}판. 이 기기에 ${n}개를 보관하고 있습니다.`, true);
+  const bare = known().filter((g) => !infoOf(g)?.at).map((g) => g.name), old = known().filter((g) => infoOf(g)?.at && !(Date.now() - infoOf(g).backup < BACKUP_DAYS * 864e5)).map((g) => g.name);
+  line('모임 내용', bare.length ? `아직 내용이 없는 모임: ${bare.join(', ')}` : '모든 모임에 내용이 있습니다.', !bare.length);
+  line('백업', old.length ? `${BACKUP_DAYS}일 안에 백업하지 않은 모임: ${old.join(', ')}` : '모든 모임을 백업했습니다.', !old.length);
+});
 
 // ---------- 접속 기록, 로그인 ----------
 $('#logs').addEventListener('click', async () => {
